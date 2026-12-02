@@ -1,0 +1,7 @@
+BaSeter.xcodeproj/
+BaSeter/Info.plist
+Moniteur/Info.plist
+Bouclier/Info.plist
+build/
+.DS_Store
+xcuserdata/

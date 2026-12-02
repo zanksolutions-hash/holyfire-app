@@ -1,0 +1,78 @@
+# Compile Ba Seter sur un Mac de GitHub et l'envoie dans App Store Connect (TestFlight).
+# Lancement à la main : onglet Actions > « iOS vers TestFlight » > Run workflow.
+# « verrou » décoché : version d'essai sans Temps d'écran (passe sur TestFlight tout de suite).
+# « verrou » coché : version complète, seulement après l'accord d'Apple pour Family Controls (Distribution).
+# Secrets à poser par Nicolas (Settings > Secrets and variables > Actions), les mêmes que pour Domicile :
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+name: iOS vers TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      verrou:
+        description: "Avec le verrou Temps d'écran (accord d'Apple obtenu)"
+        type: boolean
+        default: false
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      TEAM_BRUT: ${{ secrets.APPLE_TEAM_ID }}
+      KID_BRUT: ${{ secrets.ASC_KEY_ID }}
+      ISS_BRUT: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode 26 (exigé par Apple)
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Clé API App Store Connect
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          KID=$(printf %s "$KID_BRUT" | tr -d '[:space:]')
+          ISS=$(printf %s "$ISS_BRUT" | tr -d '[:space:]')
+          TEAM=$(printf %s "$TEAM_BRUT" | tr -d '[:space:]')
+          { echo "KID=$KID"; echo "ISS=$ISS"; echo "TEAM=$TEAM"; } >> "$GITHUB_ENV"
+          echo "Longueur Team ID : ${#TEAM} (attendu 10)"
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\015' > "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+
+      - name: Projet Xcode (XcodeGen)
+        run: |
+          brew install xcodegen
+          if [ "${{ inputs.verrou }}" = "true" ]; then SPEC=project.yml; else SPEC=project-sans-verrou.yml; fi
+          echo "Spécification : $SPEC"
+          xcodegen generate --spec "$SPEC"
+
+      - name: Archive signée
+        run: |
+          VERSION=$(tr -d '[:space:]' < VERSION)
+          xcodebuild archive \
+            -project BaSeter.xcodeproj -scheme BaSeter -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/BaSeter.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+
+      - name: Envoi vers App Store Connect
+        run: |
+          sed "s/EQUIPE/$TEAM/" export/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/BaSeter.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+
+      - name: Nettoyage de la clé
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

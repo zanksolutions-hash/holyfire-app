@@ -1,0 +1,40 @@
+# Version d'essai sans le verrou Temps d'écran : l'appli seule, sans extensions ni droits spéciaux.
+# Elle passe sur TestFlight tant qu'Apple n'a pas accordé « Family Controls (Distribution) ».
+name: BaSeter
+options:
+  bundleIdPrefix: be.zanksolutions
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+targets:
+  BaSeter:
+    type: application
+    platform: iOS
+    scheme: {}
+    sources:
+      - BaSeter
+      - Partage
+    info:
+      path: BaSeter/Info.plist
+      properties:
+        CFBundleDisplayName: Ba Seter
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: Nuit
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIRequiresFullScreen: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: be.zanksolutions.baseter
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
