@@ -1,0 +1,82 @@
+# Compile Holy Fire sur un Mac de Codemagic (500 minutes gratuites par mois) et l'envoie dans TestFlight.
+# Même méthode que le workflow GitHub : signature automatique par la clé API App Store Connect.
+# Groupe de variables « apple » à créer dans Codemagic (toutes en Secret) par Nicolas :
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (contenu complet du fichier .p8)
+# Deux workflows : « avec verrou » (Family Controls accordé le 03/12/2026) et « sans verrou » (secours).
+
+definitions:
+  reglages: &reglages
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      groups:
+        - apple
+      xcode: latest
+  etapes: &etapes
+    - name: Clé API App Store Connect
+      script: |
+        set -e
+        KID=$(printf %s "$ASC_KEY_ID" | tr -d '[:space:]')
+        ISS=$(printf %s "$ASC_ISSUER_ID" | tr -d '[:space:]')
+        TEAM=$(printf %s "$APPLE_TEAM_ID" | tr -d '[:space:]')
+        { echo "KID=$KID"; echo "ISS=$ISS"; echo "TEAM=$TEAM"; } >> "$CM_ENV"
+        echo "Longueur Team ID : ${#TEAM} (attendu 10)"
+        mkdir -p "$HOME/asc"
+        printf '%s\n' "$ASC_KEY_P8" | tr -d '\015' > "$HOME/asc/AuthKey_$KID.p8"
+        xcodebuild -version
+    - name: Projet Xcode (XcodeGen)
+      script: |
+        set -e
+        brew install xcodegen
+        echo "Spécification : $SPEC"
+        xcodegen generate --spec "$SPEC"
+    - name: Archive signée
+      script: |
+        set -e
+        VERSION=$(tr -d '[:space:]' < VERSION)
+        # Les builds GitHub ont utilisé les numéros 1 à 4 : on repart au-dessus.
+        NUMERO=$((PROJECT_BUILD_NUMBER + 10))
+        echo "Version $VERSION, build $NUMERO"
+        xcodebuild archive \
+          -project HolyFire.xcodeproj -scheme HolyFire -configuration Release \
+          -destination 'generic/platform=iOS' -archivePath "$HOME/HolyFire.xcarchive" \
+          -allowProvisioningUpdates \
+          -authenticationKeyPath "$HOME/asc/AuthKey_$KID.p8" \
+          -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+          DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+          MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$NUMERO"
+    - name: Envoi vers App Store Connect
+      script: |
+        set -e
+        sed "s/EQUIPE/$TEAM/" export/ExportOptions.plist > "$HOME/ExportOptions.plist"
+        xcodebuild -exportArchive \
+          -archivePath "$HOME/HolyFire.xcarchive" \
+          -exportOptionsPlist "$HOME/ExportOptions.plist" \
+          -exportPath "$HOME/export" \
+          -allowProvisioningUpdates \
+          -authenticationKeyPath "$HOME/asc/AuthKey_$KID.p8" \
+          -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+        rm -rf "$HOME/asc"
+
+workflows:
+  avec-verrou:
+    name: Holy Fire vers TestFlight (avec verrou)
+    <<: *reglages
+    environment:
+      groups:
+        - apple
+      vars:
+        SPEC: project.yml
+      xcode: latest
+    scripts: *etapes
+
+  sans-verrou:
+    name: Holy Fire vers TestFlight (sans verrou)
+    <<: *reglages
+    environment:
+      groups:
+        - apple
+      vars:
+        SPEC: project-sans-verrou.yml
+      xcode: latest
+    scripts: *etapes
