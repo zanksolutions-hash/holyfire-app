@@ -233,7 +233,7 @@ struct BienvenueVue: View {
             }
             .frame(height: 210)
             .clipped()
-            Text("Ba Seter").font(Style.titre(40))
+            Text("Holy Fire").font(Style.titre(40))
             Text("« Mais quand tu pries, entre dans ta chambre, ferme ta porte, et prie ton Père qui est là dans le lieu secret. »")
                 .font(Style.verset(20)).multilineTextAlignment(.center)
             Text("Matthieu 6:6 · Segond 1910").font(Style.texte(13, .bold)).foregroundStyle(Style.ambre)

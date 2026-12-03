@@ -1,6 +1,6 @@
 # Version d'essai sans le verrou Temps d'écran : l'appli seule, sans extensions ni droits spéciaux.
 # Elle passe sur TestFlight tant qu'Apple n'a pas accordé « Family Controls (Distribution) ».
-name: BaSeter
+name: HolyFire
 options:
   bundleIdPrefix: be.zanksolutions
   deploymentTarget:
@@ -15,17 +15,17 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
 targets:
-  BaSeter:
+  HolyFire:
     type: application
     platform: iOS
     scheme: {}
     sources:
-      - BaSeter
+      - HolyFire
       - Partage
     info:
-      path: BaSeter/Info.plist
+      path: HolyFire/Info.plist
       properties:
-        CFBundleDisplayName: Ba Seter
+        CFBundleDisplayName: Holy Fire
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -36,5 +36,5 @@ targets:
         UIRequiresFullScreen: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: be.zanksolutions.baseter
+        PRODUCT_BUNDLE_IDENTIFIER: be.zanksolutions.holyfire
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

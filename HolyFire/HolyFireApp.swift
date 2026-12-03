@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct BaSeterApp: App {
+struct HolyFireApp: App {
     @StateObject private var etat = Etat()
     @StateObject private var verrou = Verrou()
 

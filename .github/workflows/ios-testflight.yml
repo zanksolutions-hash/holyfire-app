@@ -1,4 +1,4 @@
-# Compile Ba Seter sur un Mac de GitHub et l'envoie dans App Store Connect (TestFlight).
+# Compile Holy Fire sur un Mac de GitHub et l'envoie dans App Store Connect (TestFlight).
 # Lancement à la main : onglet Actions > « iOS vers TestFlight » > Run workflow.
 # « verrou » décoché : version d'essai sans Temps d'écran (passe sur TestFlight tout de suite).
 # « verrou » coché : version complète, seulement après l'accord d'Apple pour Family Controls (Distribution).
@@ -54,8 +54,8 @@ jobs:
         run: |
           VERSION=$(tr -d '[:space:]' < VERSION)
           xcodebuild archive \
-            -project BaSeter.xcodeproj -scheme BaSeter -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/BaSeter.xcarchive" \
+            -project HolyFire.xcodeproj -scheme HolyFire -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/HolyFire.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" \
             -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
@@ -66,7 +66,7 @@ jobs:
         run: |
           sed "s/EQUIPE/$TEAM/" export/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/BaSeter.xcarchive" \
+            -archivePath "$RUNNER_TEMP/HolyFire.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \

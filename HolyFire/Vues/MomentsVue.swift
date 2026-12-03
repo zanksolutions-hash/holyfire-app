@@ -88,7 +88,7 @@ struct MomentsVue: View {
                     Text("Version d'essai : le verrou arrive dès qu'Apple a accordé l'accès à Temps d'écran. Tu peux déjà essayer un moment dans l'appli.")
                         .font(Style.texte(13, .medium)).foregroundStyle(Style.gris)
                 } else if !verrou.autorise {
-                    Text("Ba Seter a besoin de Temps d'écran pour mettre tes applis en pause.")
+                    Text("Holy Fire a besoin de Temps d'écran pour mettre tes applis en pause.")
                         .font(Style.texte(13, .medium)).foregroundStyle(Style.gris)
                     BoutonFeu(titre: "Autoriser Temps d'écran") { Task { await verrou.demander(); verrou.planifier(etat.moments) } }
                 } else {

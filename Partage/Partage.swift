@@ -6,7 +6,7 @@ import FamilyControls
 import ManagedSettings
 
 enum Partage {
-    static let groupe = "group.be.zanksolutions.baseter"
+    static let groupe = "group.be.zanksolutions.holyfire"
     static var defaults: UserDefaults { UserDefaults(suiteName: groupe) ?? .standard }
 
     static let cleSelection = "selection"
@@ -63,7 +63,7 @@ struct Moment: Codable, Identifiable, Equatable {
 }
 
 extension ManagedSettingsStore.Name {
-    static let baseter = Self("baseter")
+    static let holyfire = Self("holyfire")
 }
 
 /// Pose et lève le voile sur les applis choisies.
@@ -75,13 +75,13 @@ enum Bouclier {
 
     static func poser() {
         guard let s = selection() else { return }
-        let store = ManagedSettingsStore(named: .baseter)
+        let store = ManagedSettingsStore(named: .holyfire)
         store.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
         store.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
         store.shield.webDomains = s.webDomainTokens.isEmpty ? nil : s.webDomainTokens
     }
 
     static func lever() {
-        ManagedSettingsStore(named: .baseter).clearAllSettings()
+        ManagedSettingsStore(named: .holyfire).clearAllSettings()
     }
 }

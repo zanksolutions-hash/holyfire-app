@@ -1,11 +1,11 @@
-"""Dessine l'icône 1024 x 1024 de Ba Seter : la flamme sur fond de nuit.
-Usage : python scripts/icone.py  (écrit BaSeter/Assets.xcassets/AppIcon.appiconset/icone.png)
+"""Dessine l'icône 1024 x 1024 de Holy Fire : la flamme sur fond de nuit.
+Usage : python scripts/icone.py  (écrit HolyFire/Assets.xcassets/AppIcon.appiconset/icone.png)
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 T = 1024
-SORTIE = Path(__file__).resolve().parent.parent / "BaSeter/Assets.xcassets/AppIcon.appiconset/icone.png"
+SORTIE = Path(__file__).resolve().parent.parent / "HolyFire/Assets.xcassets/AppIcon.appiconset/icone.png"
 
 EXT = [((60, 8), (72, 38), (104, 56), (104, 96)), ((104, 96), (104, 128), (84, 150), (60, 150)),
        ((60, 150), (36, 150), (16, 128), (16, 96)), ((16, 96), (16, 70), (34, 58), (40, 40)),

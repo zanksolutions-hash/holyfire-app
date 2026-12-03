@@ -1,4 +1,4 @@
-# Ba Seter – appli iPhone
+# Holy Fire – appli iPhone
 
 Temps avec Dieu : aux moments choisis, les applis se mettent en pause jusqu'à la fin du temps de prière ou de lecture. Une flamme grandit avec la régularité.
 
@@ -8,7 +8,7 @@ SwiftUI natif (iOS 16 et plus), sans serveur : tout reste sur le téléphone. Co
 
 | Dossier | Rôle |
 |---|---|
-| `BaSeter/` | L'appli : accueil, verrou, prière guidée, lecture, moments, flamme (XP, niveaux, missions, badges), urgence et jokers |
+| `HolyFire/` | L'appli : accueil, verrou, prière guidée, lecture, moments, flamme (XP, niveaux, missions, badges), urgence et jokers |
 | `Partage/` | Code commun à l'appli et aux extensions (moments, voile Temps d'écran) |
 | `Moniteur/` | Extension DeviceActivity : pose le voile à l'heure de chaque moment, et après un joker |
 | `Bouclier/` | Extension ShieldConfiguration : l'écran « Ce temps est pour Dieu » à la place des applis en pause |
@@ -20,16 +20,16 @@ Le `.xcodeproj` n'est pas commité : XcodeGen le recrée sur le Mac de GitHub.
 
 ## Identifiants
 
-- Appli : `be.zanksolutions.baseter`
-- Extensions : `be.zanksolutions.baseter.moniteur`, `be.zanksolutions.baseter.bouclier`
-- Groupe d'applis : `group.be.zanksolutions.baseter`
+- Appli : `be.zanksolutions.holyfire`
+- Extensions : `be.zanksolutions.holyfire.moniteur`, `be.zanksolutions.holyfire.bouclier`
+- Groupe d'applis : `group.be.zanksolutions.holyfire`
 
 ## À faire par Nicolas chez Apple (une fois)
 
-1. **developer.apple.com > Identifiers** : créer le groupe `group.be.zanksolutions.baseter`, puis les 3 identifiants ci-dessus avec les capacités **Family Controls (Development)** et **App Groups** (cocher le groupe).
+1. **developer.apple.com > Identifiers** : créer le groupe `group.be.zanksolutions.holyfire`, puis les 3 identifiants ci-dessus avec les capacités **Family Controls (Development)** et **App Groups** (cocher le groupe).
 2. **Demander Family Controls (Distribution)** pour les 3 identifiants : developer.apple.com/contact/request/family-controls-distribution. Sans cet accord, la version complète ne passe pas sur TestFlight ni sur l'App Store (quelques jours à quelques semaines).
-3. **App Store Connect > Apps > +** : nouvelle appli « Ba Seter », identifiant `be.zanksolutions.baseter`, SKU `baseter`.
-4. **GitHub** : dépôt privé `baseter-app`, puis les 4 secrets de Domicile (`APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`). La clé API doit avoir le rôle Admin pour créer les profils.
+3. **App Store Connect > Apps > +** : nouvelle appli « Holy Fire », identifiant `be.zanksolutions.holyfire`, SKU `holyfire`.
+4. **GitHub** : dépôt privé `holyfire-app`, puis les 4 secrets de Domicile (`APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`). La clé API doit avoir le rôle Admin pour créer les profils.
 
 ## Compiler
 
