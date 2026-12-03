@@ -83,3 +83,20 @@ struct Pastille: View {
             .background(Capsule().fill(fond))
     }
 }
+
+/// Bouton rond de retour (ou de fermeture avec l'icône xmark), présent en haut de chaque écran.
+struct BoutonRetour: View {
+    var icone = "chevron.left"
+    var sombre = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icone).font(.system(size: 17, weight: .bold))
+                .foregroundStyle(sombre ? Color.white : Style.encre)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(sombre ? Color.white.opacity(0.08) : Color.white))
+        }
+        .accessibilityLabel(icone == "xmark" ? "Fermer" : "Retour")
+    }
+}

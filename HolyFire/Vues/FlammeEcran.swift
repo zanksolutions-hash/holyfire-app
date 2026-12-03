@@ -10,6 +10,7 @@ struct FlammeEcran: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
+                    BoutonRetour { onglet = .accueil }
                     Text("Ma flamme").font(Style.titre(28))
                     Spacer()
                     HStack(spacing: 4) {
@@ -146,7 +147,11 @@ struct ExamenVue: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Relis ta journée avec Dieu").font(Style.titre(26))
+            HStack(alignment: .top) {
+                Text("Relis ta journée avec Dieu").font(Style.titre(26))
+                Spacer()
+                BoutonRetour(icone: "xmark") { fermer() }
+            }
             VStack(alignment: .leading, spacing: 10) {
                 Text("Où as-tu vu Dieu aujourd'hui ?")
                 Text("Qu'est-ce que tu veux lui confier ce soir ?")

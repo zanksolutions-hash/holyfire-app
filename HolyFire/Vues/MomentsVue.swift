@@ -3,6 +3,7 @@ import FamilyControls
 
 /// Les moments programmés à l'avance et le réglage du verrou.
 struct MomentsVue: View {
+    var retour: (() -> Void)? = nil
     @EnvironmentObject var etat: Etat
     @EnvironmentObject var verrou: Verrou
     @State private var edition: Moment?
@@ -12,6 +13,7 @@ struct MomentsVue: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
+                    if let retour { BoutonRetour(action: retour) }
                     Text("Mes moments").font(Style.titre(28))
                     Spacer()
                     Button {

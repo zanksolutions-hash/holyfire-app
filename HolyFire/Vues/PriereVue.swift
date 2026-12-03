@@ -3,6 +3,8 @@ import SwiftUI
 /// Prière guidée en 5 étapes, minuteur et flamme qui grandit.
 struct PriereVue: View {
     var fermer: (() -> Void)? = nil
+    /// Affichée comme onglet, au-dessus de la barre du bas.
+    var barre = false
     @EnvironmentObject var etat: Etat
     @Environment(\.scenePhase) private var phase
     @State private var secondes = 0
@@ -83,7 +85,7 @@ struct PriereVue: View {
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 20).padding(.top, 8)
-        .padding(.bottom, fermer == nil ? 110 : 16)
+        .padding(.bottom, barre ? 110 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Style.nuit.ignoresSafeArea())
         .onReceive(horloge) { _ in

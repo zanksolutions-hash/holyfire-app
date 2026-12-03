@@ -21,10 +21,10 @@ struct RacineVue: View {
                     Group {
                         switch onglet {
                         case .accueil: AccueilVue(onglet: $onglet)
-                        case .bible: LectureVue()
+                        case .bible: LectureVue(fermer: { onglet = .accueil }, barre: true)
                         case .flamme: FlammeEcran(onglet: $onglet)
-                        case .moments: MomentsVue()
-                        case .priere: PriereVue()
+                        case .moments: MomentsVue(retour: { onglet = .accueil })
+                        case .priere: PriereVue(fermer: { onglet = .accueil }, barre: true)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

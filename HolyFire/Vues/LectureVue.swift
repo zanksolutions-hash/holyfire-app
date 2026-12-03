@@ -10,6 +10,8 @@ private struct Bloc: Identifiable {
 /// Lecture du jour : plan choisi, version choisie, chronomètre, versets à garder.
 struct LectureVue: View {
     var fermer: (() -> Void)? = nil
+    /// Affichée comme onglet, au-dessus de la barre du bas.
+    var barre = false
     @EnvironmentObject var etat: Etat
     @Environment(\.scenePhase) private var phase
     @State private var secondes = 0
@@ -25,13 +27,7 @@ struct LectureVue: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center) {
-                if let fermer {
-                    Button(action: fermer) {
-                        Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)).foregroundStyle(Style.encre)
-                            .frame(width: 44, height: 44).background(Circle().fill(Color.white))
-                    }
-                    .accessibilityLabel("Retour")
-                }
+                if let fermer { BoutonRetour(action: fermer) }
                 Button { plans = true } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
@@ -108,7 +104,7 @@ struct LectureVue: View {
             }
         }
         .padding(.horizontal, 20).padding(.top, 8)
-        .padding(.bottom, fermer == nil ? 110 : 16)
+        .padding(.bottom, barre ? 110 : 16)
         .background(Style.creme.ignoresSafeArea())
         .sheet(isPresented: $plans) { PlansVue().environmentObject(etat) }
         .task(id: cle) {

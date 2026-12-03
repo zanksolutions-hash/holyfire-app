@@ -114,7 +114,11 @@ struct UrgenceVue: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Besoin du téléphone ?").font(Style.titre(24))
+            HStack {
+                Text("Besoin du téléphone ?").font(Style.titre(24))
+                Spacer()
+                BoutonRetour(icone: "xmark") { fermer() }
+            }
             Text("Les appels passent toujours. Rien ici ne te bloque en cas de vrai besoin.")
                 .font(Style.texte(14, .medium)).foregroundStyle(Style.gris)
 
