@@ -46,7 +46,3 @@ La version affichée vient du fichier `VERSION` ; le numéro de build est celui 
 - Versions modernes (Segond 21, Semeur, NBS…) protégées : il faudrait une licence de l'éditeur.
 - 10 plans de lecture (Psaumes de la soif, Jean, Marc, Proverbes, Quand j'ai peur, Le pardon, Évangiles, Nouveau Testament, tous les Psaumes, Bible en un an) dans `Contenu.swift`.
 - iOS impose une plage d'au moins 15 minutes par moment programmé ; le voile reste posé jusqu'à la fin du temps avec Dieu, même après la plage.
-
-## Compilation par Codemagic (gratuit, 500 min/mois)
-
-`codemagic.yaml` à la racine : workflows « avec verrou » et « sans verrou ». Groupe de variables `apple` (Secret) dans Codemagic : `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`. Lancement à la main depuis codemagic.io (Start new build).
