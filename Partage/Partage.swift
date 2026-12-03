@@ -11,6 +11,7 @@ enum Partage {
 
     static let cleSelection = "selection"
     static let cleMoments = "moments"
+    static let cleReveil = "reveil"
     static let cleVerrouActif = "verrouActif"
     static let cleMomentEnCours = "momentEnCours"
     static let cleSecondesPriere = "secondesPriere"
@@ -28,6 +29,20 @@ enum Partage {
     static func enregistrerMoments(_ m: [Moment]) {
         if let d = try? JSONEncoder().encode(m) { defaults.set(d, forKey: cleMoments) }
     }
+
+    /// Le verrou « dès le réveil » : posé pendant la nuit, il attend le premier regard sur le téléphone.
+    static func reveil() -> Moment {
+        guard let d = defaults.data(forKey: cleReveil),
+              let m = try? JSONDecoder().decode(Moment.self, from: d) else { return Moment.reveilParDefaut }
+        return m
+    }
+
+    static func enregistrerReveil(_ m: Moment) {
+        if let d = try? JSONEncoder().encode(m) { defaults.set(d, forKey: cleReveil) }
+    }
+
+    /// Les moments programmés et le réveil, pour le moniteur et le planning.
+    static func tousLesMoments() -> [Moment] { moments() + [reveil()] }
 
     /// Ouvre un moment : verrou actif, compteurs remis à zéro.
     static func ouvrirMoment(_ id: String) {
@@ -54,6 +69,12 @@ struct Moment: Codable, Identifiable, Equatable {
 
     var heureTexte: String { "\(heure):" + String(format: "%02d", minute) }
     var dureeTotale: Int { priereMin + lectureMin }
+    var estReveil: Bool { id == Moment.idReveil }
+
+    static let idReveil = "reveil"
+    /// Éteint au départ : posé à 3 h, pendant le sommeil, pour que le premier regard du matin soit pour Dieu.
+    static let reveilParDefaut = Moment(id: idReveil, nom: "Réveil", heure: 3, minute: 0, jours: [1, 2, 3, 4, 5, 6, 7],
+                                        priereMin: 5, lectureMin: 5, actif: false)
 
     static let parDefaut: [Moment] = [
         Moment(id: "matin", nom: "Matin", heure: 6, minute: 30, jours: [1, 2, 3, 4, 5, 6, 7], priereMin: 10, lectureMin: 5, actif: true),

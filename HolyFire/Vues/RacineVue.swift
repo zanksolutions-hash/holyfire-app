@@ -13,7 +13,7 @@ struct RacineVue: View {
     var body: some View {
         Group {
             if !bienvenueVue {
-                BienvenueVue { bienvenueVue = true; verrou.planifier(etat.moments) }
+                BienvenueVue { bienvenueVue = true; verrou.planifier(etat.tousLesMoments) }
             } else if etat.verrouAffiche {
                 VerrouVue()
             } else {
@@ -40,7 +40,8 @@ struct RacineVue: View {
                 verrou.rafraichirAutorisation()
             }
         }
-        .onChange(of: etat.moments) { m in verrou.planifier(m) }
+        .onChange(of: etat.moments) { _ in verrou.planifier(etat.tousLesMoments) }
+        .onChange(of: etat.reveil) { _ in verrou.planifier(etat.tousLesMoments) }
         .onReceive(horloge) { _ in etat.rafraichir() }
     }
 }

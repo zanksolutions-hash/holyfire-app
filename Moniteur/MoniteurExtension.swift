@@ -18,7 +18,7 @@ class MoniteurExtension: DeviceActivityMonitor {
 
         guard nom.hasPrefix(Partage.prefixeMoment) else { return }
         let id = String(nom.dropFirst(Partage.prefixeMoment.count))
-        guard let m = Partage.moments().first(where: { $0.id == id }), m.actif, m.dureeTotale > 0 else { return }
+        guard let m = Partage.tousLesMoments().first(where: { $0.id == id }), m.actif, m.dureeTotale > 0 else { return }
         let jour = Calendar.current.component(.weekday, from: Date())
         guard m.jours.contains(jour) else { return }
 

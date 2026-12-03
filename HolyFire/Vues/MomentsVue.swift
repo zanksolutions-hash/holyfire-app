@@ -28,6 +28,8 @@ struct MomentsVue: View {
                 Text("À l'heure prévue, les applis choisies se mettent en pause jusqu'à la fin de ton temps avec Dieu.")
                     .font(Style.texte(14, .medium)).foregroundStyle(Style.gris)
 
+                reveilCarte
+
                 ForEach(Array(etat.moments.enumerated()), id: \.element.id) { i, m in
                     carte(m, index: i)
                 }
@@ -38,7 +40,9 @@ struct MomentsVue: View {
         }
         .sheet(item: $edition) { m in
             MomentEdition(moment: m) { nouveau in
-                if let i = etat.moments.firstIndex(where: { $0.id == nouveau.id }) {
+                if nouveau.estReveil {
+                    etat.reveil = nouveau
+                } else if let i = etat.moments.firstIndex(where: { $0.id == nouveau.id }) {
                     etat.moments[i] = nouveau
                 } else {
                     etat.moments.append(nouveau)
@@ -82,6 +86,35 @@ struct MomentsVue: View {
             .opacity(m.actif ? 1 : 0.55)
     }
 
+    /// Verrou posé pendant la nuit : au réveil, le téléphone s'ouvre sur Holy Fire.
+    private var reveilCarte: some View {
+        let r = etat.reveil
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "sunrise.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Style.ambre)
+                    .frame(width: 44, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.1)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Dès le réveil").font(Style.texte(17, .heavy))
+                    Text(r.actif ? resume(r) : "Éteint").font(Style.texte(13, .bold)).foregroundStyle(Color.white.opacity(0.7))
+                }
+                Spacer()
+                Toggle("", isOn: $etat.reveil.actif).labelsHidden().tint(Style.orange)
+                    .accessibilityLabel("Verrou dès le réveil")
+            }
+            Text("Ton premier regard sur le téléphone est pour Dieu. Les applis se mettent en pause à \(r.heureTexte), pendant ton sommeil, et restent en pause jusqu'à la fin de ton temps du matin.")
+                .font(Style.texte(13, .medium)).foregroundStyle(Color.white.opacity(0.7))
+                .fixedSize(horizontal: false, vertical: true)
+            Button { edition = r } label: {
+                Text("Régler l'heure et la durée").font(Style.texte(14, .heavy)).foregroundStyle(Style.ambre)
+                    .frame(minHeight: 44)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Style.encre))
+    }
+
     private var verrouCarte: some View {
         Carte {
             VStack(alignment: .leading, spacing: 12) {
@@ -92,7 +125,7 @@ struct MomentsVue: View {
                 } else if !verrou.autorise {
                     Text("Holy Fire a besoin de Temps d'écran pour mettre tes applis en pause.")
                         .font(Style.texte(13, .medium)).foregroundStyle(Style.gris)
-                    BoutonFeu(titre: "Autoriser Temps d'écran") { Task { await verrou.demander(); verrou.planifier(etat.moments) } }
+                    BoutonFeu(titre: "Autoriser Temps d'écran") { Task { await verrou.demander(); verrou.planifier(etat.tousLesMoments) } }
                 } else {
                     Button { choixApplis = true } label: {
                         HStack {
@@ -146,9 +179,17 @@ struct MomentEdition: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Moment") {
-                    TextField("Nom", text: $moment.nom)
-                    DatePicker("Heure", selection: heure, displayedComponents: .hourAndMinute)
+                if moment.estReveil {
+                    Section {
+                        DatePicker("Pause des applis à", selection: heure, displayedComponents: .hourAndMinute)
+                    } header: { Text("Pendant ton sommeil") } footer: {
+                        Text("Choisis une heure où tu dors déjà, par exemple 3:00. iOS ne sait pas quand tu te réveilles : le verrou t'attend.")
+                    }
+                } else {
+                    Section("Moment") {
+                        TextField("Nom", text: $moment.nom)
+                        DatePicker("Heure", selection: heure, displayedComponents: .hourAndMinute)
+                    }
                 }
                 Section("Jours") {
                     HStack(spacing: 6) {
@@ -171,11 +212,13 @@ struct MomentEdition: View {
                     Stepper("Prière : \(moment.priereMin) min", value: $moment.priereMin, in: 0...60)
                     Stepper("Lecture : \(moment.lectureMin) min", value: $moment.lectureMin, in: 0...60)
                 }
-                Section {
-                    Button("Supprimer ce moment", role: .destructive) { supprimer(moment.id); fermer() }
+                if !moment.estReveil {
+                    Section {
+                        Button("Supprimer ce moment", role: .destructive) { supprimer(moment.id); fermer() }
+                    }
                 }
             }
-            .navigationTitle(moment.nom)
+            .navigationTitle(moment.estReveil ? "Dès le réveil" : moment.nom)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { fermer() } }

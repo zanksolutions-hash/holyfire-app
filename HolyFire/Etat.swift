@@ -24,6 +24,7 @@ struct Donnees: Codable {
 final class Etat: ObservableObject {
     @Published var d: Donnees { didSet { sauver() } }
     @Published var moments: [Moment] { didSet { Partage.enregistrerMoments(moments) } }
+    @Published var reveil: Moment { didSet { Partage.enregistrerReveil(reveil) } }
     @Published var niveauAtteint: Niveau?
     @Published var gain: String?
     @Published private(set) var verrouActif = false
@@ -44,6 +45,7 @@ final class Etat: ObservableObject {
         let m = Partage.moments()
         moments = m.isEmpty ? Moment.parDefaut : m
         Partage.enregistrerMoments(moments)
+        reveil = Partage.reveil()
         rafraichir()
     }
 
@@ -157,8 +159,10 @@ final class Etat: ObservableObject {
 
     var momentEnCours: Moment? {
         guard verrouActif, let id = Partage.defaults.string(forKey: Partage.cleMomentEnCours) else { return nil }
-        return moments.first { $0.id == id }
+        return tousLesMoments.first { $0.id == id }
     }
+
+    var tousLesMoments: [Moment] { moments + [reveil] }
 
     var prochainMoment: Moment? {
         let maintenant = Calendar.current.dateComponents([.hour, .minute, .weekday], from: Date())
