@@ -61,7 +61,7 @@ enum Mission: String, CaseIterable, Identifiable {
     }
     var sousTitre: String {
         switch self {
-        case .lecture: return "Plan de 30 jours"
+        case .lecture: return "Plan de lecture"
         case .priere: return "5 étapes"
         case .examen: return "2 min avant de dormir"
         }
@@ -96,35 +96,70 @@ struct EtapePriere {
     ]
 }
 
-/// Un jour du plan de lecture.
-struct Passage {
-    let reference: String
-    /// Texte Louis Segond 1910 (domaine public), quand il est fourni dans l'appli.
-    let versets: [(Int, String)]
-}
+/// Un plan de lecture : une liste de jours, chaque jour un ou plusieurs chapitres.
+struct PlanLecture: Identifiable {
+    let id: String
+    let titre: String
+    let resume: String
+    let jours: [[Chapitre]]
 
-enum Plan {
-    static let titre = "Psaumes de la soif"
-    static let jours = 30
+    var duree: Int { jours.count }
 
-    static let psaumes = [63, 42, 84, 27, 23, 46, 91, 121, 139, 103, 34, 16, 62, 130, 51,
-                          32, 40, 86, 90, 145, 116, 18, 31, 73, 1, 19, 36, 57, 61, 143]
+    func lecture(jour: Int) -> [Chapitre] { jours[min(max(jour, 1), duree) - 1] }
 
-    static func passage(jour: Int) -> Passage {
-        let n = psaumes[min(max(jour, 1), jours) - 1]
-        return Passage(reference: "Psaume \(n)", versets: n == 63 ? psaume63 : [])
+    func reference(jour: Int) -> String {
+        let l = lecture(jour: jour)
+        guard let premier = l.first, let dernier = l.last else { return "" }
+        if l.count == 1 { return premier.reference }
+        if premier.livre == dernier.livre { return "\(premier.reference)-\(dernier.numero)" }
+        return "\(premier.reference) à \(dernier.reference)"
     }
 
-    static let psaume63: [(Int, String)] = [
-        (2, "O Dieu! tu es mon Dieu, je te cherche; Mon âme a soif de toi, mon corps soupire après toi, Dans une terre aride, desséchée, sans eau."),
-        (3, "Ainsi je te contemple dans le sanctuaire, Pour voir ta puissance et ta gloire."),
-        (4, "Car ta bonté vaut mieux que la vie: Mes lèvres célèbrent tes louanges."),
-        (5, "Je te bénirai donc toute ma vie, J'élèverai mes mains en ton nom."),
-        (6, "Mon âme sera rassasiée comme de mets gras et succulents, Et, avec des cris de joie sur les lèvres, ma bouche te célébrera."),
-        (7, "Lorsque je pense à toi sur ma couche, Je médite sur toi pendant les veilles de la nuit."),
-        (8, "Car tu es mon secours, Et je suis dans l'allégresse à l'ombre de tes ailes."),
-        (9, "Mon âme est attachée à toi; Ta droite me soutient.")
+    static let parDefaut = "psaumes-soif"
+
+    static func avecId(_ id: String) -> PlanLecture { tous.first { $0.id == id } ?? tous[0] }
+
+    static let tous: [PlanLecture] = [
+        PlanLecture(id: "psaumes-soif", titre: "Psaumes de la soif", resume: "30 jours · un psaume par jour",
+                    jours: [63, 42, 84, 27, 23, 46, 91, 121, 139, 103, 34, 16, 62, 130, 51,
+                            32, 40, 86, 90, 145, 116, 18, 31, 73, 1, 19, 36, 57, 61, 143]
+                        .map { [Chapitre(livre: Livres.psaumes, numero: $0)] }),
+        livre("jean", "L'Évangile de Jean", Livres.jean),
+        livre("marc", "L'Évangile de Marc", Livres.marc),
+        livre("proverbes", "Proverbes, un par jour", Livres.proverbes),
+        PlanLecture(id: "confiance", titre: "Quand j'ai peur", resume: "7 jours · confiance en Dieu",
+                    jours: [("Psaumes", 23), ("Psaumes", 27), ("Psaumes", 46), ("Ésaïe", 41),
+                            ("Matthieu", 6), ("Jean", 14), ("Philippiens", 4)]
+                        .map { [Chapitre(livre: Livres.index($0.0), numero: $0.1)] }),
+        PlanLecture(id: "pardon", titre: "Le pardon", resume: "7 jours · recevoir et donner",
+                    jours: [("Psaumes", 51), ("Psaumes", 32), ("Luc", 15), ("Matthieu", 18),
+                            ("Genèse", 50), ("Éphésiens", 4), ("1 Jean", 1)]
+                        .map { [Chapitre(livre: Livres.index($0.0), numero: $0.1)] }),
+        repartir("evangiles", "Les quatre Évangiles", Array(Livres.matthieu...Livres.jean), jours: 89),
+        repartir("nt-90", "Le Nouveau Testament", Array(Livres.nouveauTestament), jours: 90),
+        repartir("psaumes-150", "Tous les Psaumes", [Livres.psaumes], jours: 150),
+        repartir("bible-1-an", "La Bible en un an", Array(0..<66), jours: 365)
     ]
+
+    /// Un livre entier, un chapitre par jour.
+    private static func livre(_ id: String, _ titre: String, _ l: Int) -> PlanLecture {
+        repartir(id, titre, [l], jours: Livres.chapitres[l])
+    }
+
+    /// Les chapitres des livres donnés, répartis le plus également possible sur le nombre de jours.
+    private static func repartir(_ id: String, _ titre: String, _ livres: [Int], jours n: Int) -> PlanLecture {
+        let tous = livres.flatMap { l in (1...Livres.chapitres[l]).map { Chapitre(livre: l, numero: $0) } }
+        var jours: [[Chapitre]] = []
+        var debut = 0
+        for j in 0..<n {
+            let fin = tous.count * (j + 1) / n
+            jours.append(Array(tous[debut..<fin]))
+            debut = fin
+        }
+        let parJour = Double(tous.count) / Double(n)
+        let rythme = parJour <= 1 ? "un chapitre par jour" : String(format: "%.0f chapitres par jour environ", parJour.rounded())
+        return PlanLecture(id: id, titre: titre, resume: "\(n) jours · \(rythme)", jours: jours)
+    }
 }
 
 enum Jour {

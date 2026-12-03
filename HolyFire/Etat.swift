@@ -28,6 +28,9 @@ final class Etat: ObservableObject {
     @Published var gain: String?
     @Published private(set) var verrouActif = false
     @Published private(set) var jokerJusqua: Date?
+    /// Plan de lecture et version choisis (gardés à part pour ne pas casser les anciennes données).
+    @Published var planId: String { didSet { Partage.defaults.set(planId, forKey: "plan") } }
+    @Published var version: Version { didSet { Partage.defaults.set(version.rawValue, forKey: "version") } }
 
     init() {
         if let data = Partage.defaults.data(forKey: "etat"),
@@ -36,6 +39,8 @@ final class Etat: ObservableObject {
         } else {
             d = Donnees()
         }
+        planId = Partage.defaults.string(forKey: "plan") ?? PlanLecture.parDefaut
+        version = Version(rawValue: Partage.defaults.string(forKey: "version") ?? "") ?? .ls1910
         let m = Partage.moments()
         moments = m.isEmpty ? Moment.parDefaut : m
         Partage.enregistrerMoments(moments)
@@ -67,6 +72,17 @@ final class Etat: ObservableObject {
     /// Taille de la flamme de la barre du bas : le niveau et les missions du jour.
     var largeurFlammeBarre: CGFloat { 34 + CGFloat(niveau.rang) * 3 + CGFloat(missionsFaites) * 6 }
 
+    // MARK: Lecture
+
+    var plan: PlanLecture { PlanLecture.avecId(planId) }
+
+    /// Change de plan et repart du premier jour.
+    func choisirPlan(_ p: PlanLecture) {
+        guard p.id != planId else { return }
+        planId = p.id
+        d.jourPlan = 1
+    }
+
     func fait(_ m: Mission) -> Bool {
         switch m {
         case .lecture: return d.lecture
@@ -81,7 +97,7 @@ final class Etat: ObservableObject {
         switch m {
         case .lecture:
             d.lecture = true
-            d.jourPlan = d.jourPlan >= Plan.jours ? 1 : d.jourPlan + 1
+            d.jourPlan = d.jourPlan >= plan.duree ? 1 : d.jourPlan + 1
         case .priere: d.priere = true
         case .examen: d.examen = true
         }

@@ -15,6 +15,7 @@ SwiftUI natif (iOS 16 et plus), sans serveur : tout reste sur le téléphone. Co
 | `project.yml` | Projet complet (XcodeGen), avec le verrou |
 | `project-sans-verrou.yml` | Version d'essai sans Temps d'écran, pour TestFlight avant l'accord d'Apple |
 | `scripts/icone.py` | Redessine l'icône (`python scripts/icone.py`) |
+| `HolyFire/Bibles/` | 5 Bibles hors ligne (Segond 1910, Darby, Martin, KJV, WEB), refaites par `python -I scripts/bibles.py <dossier>` depuis getbible.net |
 
 Le `.xcodeproj` n'est pas commité : XcodeGen le recrée sur le Mac de GitHub.
 
@@ -42,5 +43,6 @@ La version affichée vient du fichier `VERSION` ; le numéro de build est celui 
 ## Limites connues
 
 - Aucune compilation locale possible (Windows) : les erreurs Swift apparaissent au premier lancement sur GitHub.
-- Texte biblique fourni : Psaume 63 (Segond 1910, domaine public). Les 29 autres jours du plan donnent la référence à lire dans sa Bible.
+- Versions modernes (Segond 21, Semeur, NBS…) protégées : il faudrait une licence de l'éditeur.
+- 10 plans de lecture (Psaumes de la soif, Jean, Marc, Proverbes, Quand j'ai peur, Le pardon, Évangiles, Nouveau Testament, tous les Psaumes, Bible en un an) dans `Contenu.swift`.
 - iOS impose une plage d'au moins 15 minutes par moment programmé ; le voile reste posé jusqu'à la fin du temps avec Dieu, même après la plage.

@@ -22,7 +22,7 @@ struct AccueilVue: View {
                 }
 
                 HStack(spacing: 12) {
-                    tuile(.lecture, Plan.passage(jour: etat.d.jourPlan).reference, "Jour \(etat.d.jourPlan)/\(Plan.jours)") { onglet = .bible }
+                    tuile(.lecture, etat.plan.reference(jour: etat.d.jourPlan), "Jour \(etat.d.jourPlan)/\(etat.plan.duree)") { onglet = .bible }
                     tuile(.priere, "Prière guidée", "5 étapes") { onglet = .priere }
                 }
 
