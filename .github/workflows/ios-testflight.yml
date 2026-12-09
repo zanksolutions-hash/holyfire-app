@@ -64,7 +64,7 @@ jobs:
           CODE=${PIPESTATUS[0]}
           if [ "$CODE" != "0" ]; then
             # Erreurs reprises en annotations, lisibles sans connexion.
-            grep -E "error:|error -|Provisioning|requires a provisioning" "$RUNNER_TEMP/build.log" | sort -u | head -40 | while IFS= read -r l; do echo "::error::${l: -900}"; done
+            { grep -iE "error|failed|provision|signing" "$RUNNER_TEMP/build.log" | grep -v "^ *export\|-Werror\|errors-as" | sort -u | head -30; echo "--- fin du journal ---"; tail -15 "$RUNNER_TEMP/build.log"; } | while IFS= read -r l; do echo "::error::${l: -900}"; done
             exit "$CODE"
           fi
 
