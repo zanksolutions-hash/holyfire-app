@@ -115,8 +115,9 @@ final class Etat: ObservableObject {
         planId = Partage.defaults.string(forKey: "plan") ?? PlanLecture.parDefaut
         version = Version(rawValue: Partage.defaults.string(forKey: "version") ?? "") ?? .ls1910
         let m = Partage.moments()
-        moments = m.isEmpty ? Moment.parDefaut : m
-        Partage.enregistrerMoments(moments)
+        let tous = m.isEmpty ? Moment.parDefaut : m
+        moments = tous
+        Partage.enregistrerMoments(tous)
         reveil = Partage.reveil()
         rafraichir()
     }
