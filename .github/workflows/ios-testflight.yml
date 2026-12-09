@@ -60,7 +60,13 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" \
             -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
-            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}"             2>&1 | tee "$RUNNER_TEMP/build.log"
+          CODE=${PIPESTATUS[0]}
+          if [ "$CODE" != "0" ]; then
+            # Erreurs reprises en annotations, lisibles sans connexion.
+            grep -E "error:|error -|Provisioning|requires a provisioning" "$RUNNER_TEMP/build.log" | sort -u | head -40 | while IFS= read -r l; do echo "::error::${l: -900}"; done
+            exit "$CODE"
+          fi
 
       - name: Envoi vers App Store Connect
         run: |
