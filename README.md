@@ -2,13 +2,16 @@
 
 Temps avec Dieu : aux moments choisis, les applis se mettent en pause jusqu'à la fin du temps de prière ou de lecture. Une flamme grandit avec la régularité. Option « Dès le réveil » (écran Moments) : le verrou est posé pendant la nuit (3:00 par défaut) et attend le premier regard du matin.
 
-SwiftUI natif (iOS 16 et plus), sans serveur : tout reste sur le téléphone. Compilé sur un Mac de GitHub (le PC est sous Windows).
+SwiftUI natif (iOS 17 et plus). Tout reste sur le téléphone, sauf le binôme (prénom, série, niveau et missions du jour, sur le Worker `holyfire-binome`). Compilé sur un Mac de GitHub (le PC est sous Windows).
 
 ## Contenu
 
 | Dossier | Rôle |
 |---|---|
 | `HolyFire/` | L'appli : accueil, verrou, prière guidée, lecture, moments, flamme (XP, niveaux, missions, badges), urgence et jokers |
+| `Commun/` | Code commun à l'appli et aux widgets (dessin de la flamme, instantané pour les widgets, Live Activity) |
+| `Widgets/` | Widgets « Ma flamme » et « Verset du jour » (écran d'accueil et verrouillé), minuteur de prière dans la Dynamic Island |
+| `binome-worker/` | Serveur du binôme (Cloudflare Worker + KV) : https://holyfire-binome.zank-solutions.workers.dev |
 | `Partage/` | Code commun à l'appli et aux extensions (moments, voile Temps d'écran) |
 | `Moniteur/` | Extension DeviceActivity : pose le voile à l'heure de chaque moment, et après un joker |
 | `Bouclier/` | Extension ShieldConfiguration : l'écran « Ce temps est pour Dieu » à la place des applis en pause |
@@ -22,7 +25,7 @@ Le `.xcodeproj` n'est pas commité : XcodeGen le recrée sur le Mac de GitHub.
 ## Identifiants
 
 - Appli : `be.zanksolutions.holyfire`
-- Extensions : `be.zanksolutions.holyfire.moniteur`, `be.zanksolutions.holyfire.bouclier`
+- Extensions : `be.zanksolutions.holyfire.moniteur`, `be.zanksolutions.holyfire.bouclier`, `be.zanksolutions.holyfire.widgets` (groupe d'applis, créé par la compilation)
 - Groupe d'applis : `group.be.zanksolutions.holyfire`
 
 ## À faire par Nicolas chez Apple (une fois)
@@ -46,3 +49,14 @@ La version affichée vient du fichier `VERSION` ; le numéro de build est celui 
 - Versions modernes (Segond 21, Semeur, NBS…) protégées : il faudrait une licence de l'éditeur.
 - 10 plans de lecture (Psaumes de la soif, Jean, Marc, Proverbes, Quand j'ai peur, Le pardon, Évangiles, Nouveau Testament, tous les Psaumes, Bible en un an) dans `Contenu.swift`.
 - iOS impose une plage d'au moins 15 minutes par moment programmé ; le voile reste posé jusqu'à la fin du temps avec Dieu, même après la plage.
+
+## 1.3.0
+
+- Flamme vivante (respire, sursaute au toucher, pâlit les jours sans prière sans jamais s'éteindre), nouveau niveau en plein écran, fond qui suit l'heure, vibrations à chaque étape, applis qui se rallument une à une à la fin d'un moment.
+- Widgets (flamme, verset du jour), minuteur de prière dans la Dynamic Island, raccourcis Siri et bouton Action (« Prier avec Holy Fire »), liens `holyfire://priere` et `holyfire://lecture`.
+- Notification à chaque moment (toucher = la prière démarre) et relance douce à 20:30 si rien n'a été fait.
+- Reprise de la prière et de la lecture là où on s'était arrêté ; la prière continue de compter téléphone verrouillé.
+- Premier lancement en 3 écrans (intro, heure et durée, premier plan).
+- Joker de repos (un jour manqué par semaine, regagné en lisant deux jours de suite), journal des sujets et des exaucements, récap de la semaine à partager, verset de la semaine à remettre dans l'ordre, binôme.
+
+Déployer le serveur du binôme : `node ../../suivi-worker/node_modules/wrangler/bin/wrangler.js deploy` depuis `binome-worker/`.

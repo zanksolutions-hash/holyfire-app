@@ -1,40 +1,15 @@
 import SwiftUI
 
-/// Le dessin de la flamme (langue extérieure ou cœur clair), dans un cadre 120 × 160.
-struct FlammeForme: Shape {
-    var coeur = false
-
-    func path(in r: CGRect) -> Path {
-        let sx = r.width / 120, sy = r.height / 160
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * sx, y: r.minY + y * sy) }
-        var c = Path()
-        if !coeur {
-            c.move(to: p(60, 8))
-            c.addCurve(to: p(104, 96), control1: p(72, 38), control2: p(104, 56))
-            c.addCurve(to: p(60, 150), control1: p(104, 128), control2: p(84, 150))
-            c.addCurve(to: p(16, 96), control1: p(36, 150), control2: p(16, 128))
-            c.addCurve(to: p(40, 40), control1: p(16, 70), control2: p(34, 58))
-            c.addCurve(to: p(56, 64), control1: p(46, 56), control2: p(52, 62))
-            c.addCurve(to: p(60, 8), control1: p(54, 44), control2: p(52, 26))
-        } else {
-            c.move(to: p(60, 70))
-            c.addCurve(to: p(84, 118), control1: p(68, 88), control2: p(84, 98))
-            c.addCurve(to: p(60, 148), control1: p(84, 136), control2: p(74, 148))
-            c.addCurve(to: p(36, 118), control1: p(46, 148), control2: p(36, 136))
-            c.addCurve(to: p(50, 86), control1: p(36, 104), control2: p(46, 96))
-            c.addCurve(to: p(60, 100), control1: p(54, 96), control2: p(58, 98))
-            c.addCurve(to: p(60, 70), control1: p(58, 90), control2: p(58, 80))
-        }
-        c.closeSubpath()
-        return c
-    }
-}
-
-/// Une flamme qui vacille. Dès le niveau Feu (rang 3), elle a trois langues.
+/// Une flamme vivante : elle vacille, respire lentement, pâlit les jours sans prière
+/// et sursaute quand on la touche (si `interactive`). Dès le niveau Feu (rang 3), elle a trois langues.
 struct FlammeVue: View {
     var largeur: CGFloat
     var rang: Int = 2
+    var vigueur: Double = 1
+    var interactive = false
     @State private var vacille = false
+    @State private var respire = false
+    @State private var souffle = false
 
     var body: some View {
         let c = Niveau.tous[min(max(rang, 0), 4)].couleurs
@@ -52,11 +27,27 @@ struct FlammeVue: View {
             .frame(width: largeur, height: largeur * 4 / 3)
             if rang >= 3 { langue(largeur * 0.55, degrade, inverse: false) }
         }
+        .scaleEffect(respire ? 1.025 : 0.985, anchor: .bottom)
+        .scaleEffect(souffle ? 1.16 : 1, anchor: .bottom)
+        .saturation(0.35 + 0.65 * vigueur)
+        .opacity(0.55 + 0.45 * vigueur)
         .animation(.spring(response: 0.6, dampingFraction: 0.55), value: largeur)
+        .animation(.easeInOut(duration: 0.8), value: vigueur)
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded { if interactive { souffler() } })
         .onAppear {
             withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { vacille = true }
+            withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) { respire = true }
         }
         .accessibilityHidden(true)
+    }
+
+    private func souffler() {
+        Haptique.leger()
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.45)) { souffle = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.5)) { souffle = false }
+        }
     }
 
     private func langue(_ l: CGFloat, _ d: LinearGradient, inverse: Bool) -> some View {

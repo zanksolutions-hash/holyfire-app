@@ -1,7 +1,33 @@
 import SwiftUI
 import DeviceActivity
+import WidgetKit
 
-/// Ce que l'appli garde sur le téléphone (rien n'est envoyé à un serveur).
+/// Temps, chapitres et versets d'une journée (pour le récap du dimanche).
+struct StatJour: Codable {
+    var secondes = 0
+    var chapitres = 0
+    var versets = 0
+}
+
+/// Un sujet de prière, et le jour où il a été exaucé.
+struct Sujet: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var texte: String
+    var cree = Date()
+    var exauce: Date? = nil
+}
+
+struct RecapSemaine {
+    var minutes = 0
+    var jours = 0
+    var chapitres = 0
+    var versets = 0
+    var serie = 0
+    var exauces = 0
+}
+
+/// Ce que l'appli garde sur le téléphone. Chaque champ a une valeur par défaut :
+/// une version plus récente relit sans perte les données d'une plus ancienne.
 struct Donnees: Codable {
     var xp = 0
     var serie = 0
@@ -18,6 +44,45 @@ struct Donnees: Codable {
     var versetsGardes: [String] = []
     var aube = false
     var notesDuSoir: [String] = []
+    /// Joker de repos : un jour manqué par semaine sans casser la série.
+    var reposDispo = true
+    var joursRepos: [String] = []
+    var joursLecture: [String] = []
+    var stats: [String: StatJour] = [:]
+    var chapitresLus = 0
+    var sujets: [Sujet] = []
+    var versetsAppris: [String] = []
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func v<T: Decodable>(_ k: CodingKeys, _ defaut: T) -> T {
+            (try? c.decodeIfPresent(T.self, forKey: k)) ?? defaut
+        }
+        xp = v(.xp, 0)
+        serie = v(.serie, 0)
+        meilleureSerie = v(.meilleureSerie, 0)
+        dernierJour = v(.dernierJour, "")
+        joursFaits = v(.joursFaits, [])
+        jour = v(.jour, "")
+        lecture = v(.lecture, false)
+        priere = v(.priere, false)
+        examen = v(.examen, false)
+        jourPlan = v(.jourPlan, 1)
+        jokers = v(.jokers, 2)
+        semaine = v(.semaine, "")
+        versetsGardes = v(.versetsGardes, [])
+        aube = v(.aube, false)
+        notesDuSoir = v(.notesDuSoir, [])
+        reposDispo = v(.reposDispo, true)
+        joursRepos = v(.joursRepos, [])
+        joursLecture = v(.joursLecture, [])
+        stats = v(.stats, [:])
+        chapitresLus = v(.chapitresLus, 0)
+        sujets = v(.sujets, [])
+        versetsAppris = v(.versetsAppris, [])
+    }
 }
 
 @MainActor
@@ -27,11 +92,18 @@ final class Etat: ObservableObject {
     @Published var reveil: Moment { didSet { Partage.enregistrerReveil(reveil) } }
     @Published var niveauAtteint: Niveau?
     @Published var gain: String?
+    /// Vrai juste après la fin d'un moment : les applis se rallument une à une.
+    @Published var libere = false
     @Published private(set) var verrouActif = false
     @Published private(set) var jokerJusqua: Date?
     /// Plan de lecture et version choisis (gardés à part pour ne pas casser les anciennes données).
     @Published var planId: String { didSet { Partage.defaults.set(planId, forKey: "plan") } }
-    @Published var version: Version { didSet { Partage.defaults.set(version.rawValue, forKey: "version") } }
+    @Published var version: Version {
+        didSet {
+            Partage.defaults.set(version.rawValue, forKey: "version")
+            Task { await self.preparerVersets(force: true) }
+        }
+    }
 
     init() {
         if let data = Partage.defaults.data(forKey: "etat"),
@@ -51,6 +123,43 @@ final class Etat: ObservableObject {
 
     private func sauver() {
         if let data = try? JSONEncoder().encode(d) { Partage.defaults.set(data, forKey: "etat") }
+        publierInstantane()
+    }
+
+    // MARK: Widgets
+
+    /// Met à jour ce que voient les widgets, et ne les recharge que si quelque chose a changé.
+    func publierInstantane() {
+        var i = Instantane.lire()
+        i.serie = d.serie
+        i.rang = niveau.rang
+        i.niveau = niveau.nom
+        i.missions = missionsFaites
+        i.jour = d.jour
+        i.dernierJour = d.dernierJour
+        i.prochainMoment = prochainMoment.map { "\($0.nom) \($0.heureTexte)" }
+        if i.ecrire() { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    /// Prépare les versets du jour des deux semaines à venir (texte de la version choisie).
+    func preparerVersets(force: Bool = false) async {
+        let cleVersion = "versetsVersion"
+        if !force, Instantane.lire().versets.first?.jour == Jour.aujourdhui,
+           Partage.defaults.string(forKey: cleVersion) == version.rawValue { return }
+        let v = version
+        let jours = (0..<14).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }
+        let liste: [VersetJour] = await Task.detached(priority: .utility) {
+            jours.compactMap { date in
+                let r = VersetsChoisis.duJour(date)
+                guard let t = r.texte(v) else { return nil }
+                return VersetJour(jour: CleJour.de(date), reference: r.reference, texte: t)
+            }
+        }.value
+        guard !liste.isEmpty else { return }
+        var i = Instantane.lire()
+        i.versets = liste
+        Partage.defaults.set(v.rawValue, forKey: cleVersion)
+        if i.ecrire() { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     // MARK: Flamme
@@ -64,6 +173,9 @@ final class Etat: ObservableObject {
     }
 
     var missionsFaites: Int { Mission.allCases.filter { fait($0) }.count }
+
+    /// 1 si la flamme a été nourrie aujourd'hui, un peu plus pâle chaque jour sans prière (jamais éteinte).
+    var vigueur: Double { Instantane.vigueur(dernierJour: d.dernierJour, pour: Date()) }
 
     /// Taille de la grande flamme : le niveau, la progression et la série la font grandir.
     var largeurFlamme: CGFloat {
@@ -96,16 +208,25 @@ final class Etat: ObservableObject {
     func accomplir(_ m: Mission) {
         nouveauJourSiBesoin()
         guard !fait(m) else { return }
+        let a = Jour.aujourdhui
         switch m {
         case .lecture:
+            let chapitres = plan.lecture(jour: d.jourPlan).count
             d.lecture = true
             d.jourPlan = d.jourPlan >= plan.duree ? 1 : d.jourPlan + 1
+            d.chapitresLus += chapitres
+            d.stats[a, default: StatJour()].chapitres += chapitres
+            d.joursLecture = Array((d.joursLecture.filter { $0 != a } + [a]).suffix(14))
+            if !d.reposDispo, d.joursLecture.contains(Jour.hier) {
+                d.reposDispo = true
+            }
         case .priere: d.priere = true
         case .examen: d.examen = true
         }
         if Calendar.current.component(.hour, from: Date()) < 7 { d.aube = true }
-        compterLeJour()
+        let prolongee = compterLeJour()
         gagner(m.xp)
+        if prolongee { Haptique.fete() } else { Haptique.succes() }
     }
 
     func gagner(_ points: Int) {
@@ -122,13 +243,17 @@ final class Etat: ObservableObject {
         }
     }
 
-    private func compterLeJour() {
+    /// Compte le jour dans la série ; vrai si la série vient de s'allonger.
+    @discardableResult
+    private func compterLeJour() -> Bool {
         let a = Jour.aujourdhui
-        guard d.dernierJour != a else { return }
-        d.serie = d.dernierJour == Jour.hier ? d.serie + 1 : 1
+        guard d.dernierJour != a else { return false }
+        let prolongee = d.dernierJour == Jour.hier
+        d.serie = prolongee ? d.serie + 1 : 1
         d.meilleureSerie = max(d.meilleureSerie, d.serie)
         d.dernierJour = a
         d.joursFaits = Array((d.joursFaits + [a]).suffix(60))
+        return prolongee && d.serie > 1
     }
 
     func nouveauJourSiBesoin() {
@@ -140,12 +265,24 @@ final class Etat: ObservableObject {
             d.examen = false
         }
         if !d.dernierJour.isEmpty, d.dernierJour != a, d.dernierJour != Jour.hier, d.serie != 0 {
-            d.serie = 0
+            if d.dernierJour == Jour.avantHier, d.reposDispo {
+                // Un seul jour manqué : le joker de repos le couvre, la série continue.
+                d.reposDispo = false
+                d.joursRepos = Array((d.joursRepos + [Jour.hier]).suffix(30))
+                d.dernierJour = Jour.hier
+            } else {
+                d.serie = 0
+            }
         }
         let s = Jour.semaine
         if d.semaine != s {
             d.semaine = s
             d.jokers = max(d.jokers, 2)
+            d.reposDispo = true
+            if d.stats.count > 70 {
+                let garder = Set(d.stats.keys.sorted().suffix(60))
+                d.stats = d.stats.filter { garder.contains($0.key) }
+            }
         }
     }
 
@@ -212,6 +349,7 @@ final class Etat: ObservableObject {
         verrouActif = false
         jokerJusqua = nil
         gagner(10)
+        libere = true
     }
 
     /// Ouvre un moment tout de suite (essai depuis l'écran Moments).
@@ -245,6 +383,72 @@ final class Etat: ObservableObject {
     }
 
     func garderVerset(_ texte: String) {
-        if let i = d.versetsGardes.firstIndex(of: texte) { d.versetsGardes.remove(at: i) } else { d.versetsGardes.append(texte) }
+        if let i = d.versetsGardes.firstIndex(of: texte) {
+            d.versetsGardes.remove(at: i)
+        } else {
+            d.versetsGardes.append(texte)
+            d.stats[Jour.aujourdhui, default: StatJour()].versets += 1
+        }
+        Haptique.leger()
+    }
+
+    // MARK: Temps passé et récap
+
+    /// Ajoute du temps passé avec Dieu (prière ou lecture), pour le récap.
+    func ajouterTemps(_ s: Int) {
+        guard s > 0 else { return }
+        d.stats[Jour.aujourdhui, default: StatJour()].secondes += s
+    }
+
+    var recapSemaine: RecapSemaine {
+        let cles = (0..<7).map { CleJour.decale(Date(), jours: -$0) }
+        var r = RecapSemaine()
+        for k in cles {
+            let s = d.stats[k] ?? StatJour()
+            r.minutes += s.secondes
+            r.chapitres += s.chapitres
+            r.versets += s.versets
+            if d.joursFaits.contains(k) { r.jours += 1 }
+        }
+        r.minutes = Int((Double(r.minutes) / 60).rounded())
+        r.serie = d.serie
+        let debut = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        r.exauces = d.sujets.filter { ($0.exauce ?? .distantPast) > debut }.count
+        return r
+    }
+
+    // MARK: Journal des sujets
+
+    var sujetsEnCours: [Sujet] { d.sujets.filter { $0.exauce == nil } }
+
+    var sujetsExauces: [Sujet] {
+        d.sujets.filter { $0.exauce != nil }.sorted { ($0.exauce ?? .distantPast) > ($1.exauce ?? .distantPast) }
+    }
+
+    func ajouterSujet(_ texte: String) {
+        let t = texte.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        d.sujets.insert(Sujet(texte: String(t.prefix(300))), at: 0)
+        Haptique.leger()
+    }
+
+    func exaucer(_ id: UUID) {
+        guard let i = d.sujets.firstIndex(where: { $0.id == id }), d.sujets[i].exauce == nil else { return }
+        d.sujets[i].exauce = Date()
+        gagner(5)
+        Haptique.fete()
+    }
+
+    func retirerSujet(_ id: UUID) { d.sujets.removeAll { $0.id == id } }
+
+    // MARK: Verset de la semaine
+
+    var versetApprisCetteSemaine: Bool { d.versetsAppris.contains(Jour.semaine) }
+
+    func apprendreVerset() {
+        guard !versetApprisCetteSemaine else { return }
+        d.versetsAppris = Array((d.versetsAppris + [Jour.semaine]).suffix(120))
+        gagner(15)
+        Haptique.fete()
     }
 }

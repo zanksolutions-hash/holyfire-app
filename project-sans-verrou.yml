@@ -4,8 +4,9 @@ name: HolyFire
 options:
   bundleIdPrefix: be.zanksolutions
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
   createIntermediateGroups: true
+  developmentLanguage: fr
 settings:
   base:
     MARKETING_VERSION: "1.0.0"
@@ -13,7 +14,7 @@ settings:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"
-    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
 targets:
   HolyFire:
     type: application
@@ -22,6 +23,7 @@ targets:
     sources:
       - HolyFire
       - Partage
+      - Commun
     info:
       path: HolyFire/Info.plist
       properties:
@@ -34,7 +36,38 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
+        CFBundleDevelopmentRegion: fr
+        NSSupportsLiveActivities: true
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - be.zanksolutions.holyfire.binome
+        CFBundleURLTypes:
+          - CFBundleURLName: be.zanksolutions.holyfire
+            CFBundleURLSchemes:
+              - holyfire
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: be.zanksolutions.holyfire
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: HolyFire/HolyFire-groupe.entitlements
+    dependencies:
+      - target: Widgets
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Commun
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Holy Fire
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: be.zanksolutions.holyfire.widgets
+        CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements

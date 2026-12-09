@@ -1,13 +1,5 @@
 import SwiftUI
 
-extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double((hex >> 16) & 0xFF) / 255,
-                  green: Double((hex >> 8) & 0xFF) / 255,
-                  blue: Double(hex & 0xFF) / 255)
-    }
-}
-
 enum Style {
     static let creme = Color(hex: 0xF6F1EA)
     static let encre = Color(hex: 0x1C1B22)
@@ -29,6 +21,16 @@ enum Style {
 
     static let feu = LinearGradient(colors: [corail, ambre], startPoint: .leading, endPoint: .trailing)
     static let feuOblique = LinearGradient(colors: [ambre, corail], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// Teinte du haut de l'écran selon l'heure : doré le matin, crème le jour, pêche le soir, lavande la nuit.
+    static func ciel(_ heure: Int) -> Color {
+        switch heure {
+        case 5..<11: return Color(hex: 0xFBE8C6)
+        case 11..<17: return Color(hex: 0xF4EDE2)
+        case 17..<21: return Color(hex: 0xF8D6C0)
+        default: return Color(hex: 0xDEDBEC)
+        }
+    }
 
     static func titre(_ taille: CGFloat) -> Font { .system(size: taille, weight: .heavy, design: .rounded) }
     static func texte(_ taille: CGFloat, _ poids: Font.Weight = .semibold) -> Font { .system(size: taille, weight: poids, design: .rounded) }
@@ -98,5 +100,59 @@ struct BoutonRetour: View {
                 .background(Circle().fill(sombre ? Color.white.opacity(0.08) : Color.white))
         }
         .accessibilityLabel(icone == "xmark" ? "Fermer" : "Retour")
+    }
+}
+
+/// Le fond de l'appli, qui suit l'heure du jour.
+struct FondDuJour: View {
+    var body: some View {
+        TimelineView(.everyMinute) { ctx in
+            let h = Calendar.current.component(.hour, from: ctx.date)
+            LinearGradient(colors: [Style.ciel(h), Style.creme], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.55))
+                .animation(.easeInOut(duration: 2), value: h)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Bandeau qui descend du haut de l'écran.
+struct Bandeau: View {
+    var texte: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            FlammeSimple(rang: 2).frame(height: 22)
+            Text(texte).font(Style.texte(14, .heavy)).foregroundStyle(.white)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .background(Capsule().fill(Style.encre).shadow(color: .black.opacity(0.25), radius: 14, y: 8))
+    }
+}
+
+/// Disposition en lignes qui passent à la ligne (pastilles, morceaux de verset).
+struct Flux: Layout {
+    var espace: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let largeur = proposal.width ?? 320
+        var x: CGFloat = 0, y: CGFloat = 0, ligne: CGFloat = 0
+        for s in subviews {
+            let t = s.sizeThatFits(.unspecified)
+            if x > 0 && x + t.width > largeur { x = 0; y += ligne + espace; ligne = 0 }
+            x += t.width + espace
+            ligne = max(ligne, t.height)
+        }
+        return CGSize(width: largeur, height: y + ligne)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, ligne: CGFloat = 0
+        for s in subviews {
+            let t = s.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + t.width > bounds.maxX { x = bounds.minX; y += ligne + espace; ligne = 0 }
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(t))
+            x += t.width + espace
+            ligne = max(ligne, t.height)
+        }
     }
 }

@@ -1,10 +1,17 @@
 import SwiftUI
 
-/// Un chapitre du jour avec son texte dans la version choisie.
-private struct Bloc: Identifiable {
+/// Un verset du passage du jour, avec le titre du chapitre s'il en commence un (passages de plusieurs chapitres).
+private struct Ligne: Identifiable {
+    let id: String
+    let titre: String?
     let chapitre: Chapitre
-    let versets: [(Int, String)]
-    var id: Chapitre { chapitre }
+    let numero: Int
+    let texte: String
+}
+
+/// Versets visibles à l'écran, gardés hors de l'état de la vue pour ne pas la redessiner à chaque défilement.
+private final class Visibles {
+    var indices = Set<Int>()
 }
 
 /// Lecture du jour : plan choisi, version choisie, chronomètre, versets à garder.
@@ -15,9 +22,13 @@ struct LectureVue: View {
     @EnvironmentObject var etat: Etat
     @Environment(\.scenePhase) private var phase
     @State private var secondes = 0
-    @State private var blocs: [Bloc] = []
+    @State private var lignes: [Ligne] = []
     @State private var chargement = true
     @State private var plans = false
+    @State private var visibles = Visibles()
+    @State private var cible: String?
+    @State private var nonCompte = 0
+    @State private var coche = false
     private let horloge = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var requis: Int { max(60, (etat.momentEnCours?.lectureMin ?? 5) * 60) }
@@ -49,78 +60,145 @@ struct LectureVue: View {
 
             avancement
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(plan.reference(jour: etat.d.jourPlan)).font(Style.verset(30)).foregroundStyle(Style.encre)
-                        Spacer()
-                        Menu {
-                            ForEach(["Français", "English"], id: \.self) { langue in
-                                Section(langue) {
-                                    ForEach(Version.allCases.filter { $0.langue == langue }) { v in
-                                        Button { etat.version = v } label: {
-                                            if v == etat.version { Label(v.nom, systemImage: "checkmark") } else { Text(v.nom) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(plan.reference(jour: etat.d.jourPlan)).font(Style.verset(30)).foregroundStyle(Style.encre)
+                            Spacer()
+                            Menu {
+                                ForEach(["Français", "English"], id: \.self) { langue in
+                                    Section(langue) {
+                                        ForEach(Version.allCases.filter { $0.langue == langue }) { v in
+                                            Button { etat.version = v } label: {
+                                                if v == etat.version { Label(v.nom, systemImage: "checkmark") } else { Text(v.nom) }
+                                            }
                                         }
                                     }
                                 }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(etat.version.court)
+                                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy))
+                                }
+                                .font(Style.texte(12, .heavy)).foregroundStyle(Style.encre)
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(Capsule().fill(Style.creme))
                             }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(etat.version.court)
-                                Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy))
-                            }
-                            .font(Style.texte(12, .heavy)).foregroundStyle(Style.encre)
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(Capsule().fill(Style.creme))
+                            .accessibilityLabel("Version : \(etat.version.nom)")
                         }
-                        .accessibilityLabel("Version : \(etat.version.nom)")
-                    }
 
-                    if chargement {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
-                    } else if blocs.allSatisfy({ $0.versets.isEmpty }) {
-                        Text("Ouvre ta Bible à \(plan.reference(jour: etat.d.jourPlan)) et lis lentement. Le chronomètre compte ton temps de lecture.")
-                            .font(Style.verset(20)).foregroundStyle(Style.encre)
-                    } else {
-                        ForEach(blocs) { bloc in
-                            if blocs.count > 1 {
-                                Text(bloc.chapitre.reference).font(Style.titre(20)).foregroundStyle(Style.encre).padding(.top, 8)
+                        if chargement {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+                        } else if lignes.isEmpty {
+                            Text("Ouvre ta Bible à \(plan.reference(jour: etat.d.jourPlan)) et lis lentement. Le chronomètre compte ton temps de lecture.")
+                                .font(Style.verset(20)).foregroundStyle(Style.encre)
+                        } else {
+                            ForEach(Array(lignes.enumerated()), id: \.element.id) { i, l in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    if let t = l.titre {
+                                        Text(t).font(Style.titre(20)).foregroundStyle(Style.encre).padding(.top, 8)
+                                    }
+                                    verset(l)
+                                }
+                                .id(l.id)
+                                .onAppear { vu(i, true) }
+                                .onDisappear { vu(i, false) }
                             }
-                            ForEach(0..<bloc.versets.count, id: \.self) { i in
-                                verset(bloc.chapitre, bloc.versets[i])
-                            }
+                            Text("Touche un verset pour le garder.").font(Style.texte(12, .semibold)).foregroundStyle(Style.gris)
                         }
-                        Text("Touche un verset pour le garder.").font(Style.texte(12, .semibold)).foregroundStyle(Style.gris)
+                    }
+                    .padding(20)
+                }
+                .onChange(of: cible) { id in
+                    guard let id else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                        withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(id, anchor: .top) }
+                        cible = nil
                     }
                 }
-                .padding(20)
             }
             .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color.white))
+            .overlay {
+                if coche {
+                    ZStack {
+                        Circle().fill(Style.feuOblique).frame(width: 120, height: 120)
+                            .shadow(color: Style.orange.opacity(0.5), radius: 24, y: 10)
+                        Image(systemName: "checkmark").font(.system(size: 54, weight: .heavy)).foregroundStyle(.white)
+                    }
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+                }
+            }
 
             BoutonFeu(titre: etat.fait(.lecture) ? "Lu aujourd'hui" : (secondes >= requis ? "J'ai lu · +20 à la flamme" : "Encore \(Int((Double(requis - secondes) / 60).rounded(.up))) min de lecture"),
-                      actif: secondes >= requis && !etat.fait(.lecture)) {
+                      actif: secondes >= requis && !etat.fait(.lecture) && !coche) {
+                vider()
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.55)) { coche = true }
                 etat.accomplir(.lecture)
-                fermer?()
+                Partage.defaults.removeObject(forKey: "lecturePosition")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    withAnimation(.easeOut(duration: 0.25)) { coche = false }
+                    fermer?()
+                }
             }
         }
         .padding(.horizontal, 20).padding(.top, 8)
         .padding(.bottom, barre ? 110 : 16)
-        .background(Style.creme.ignoresSafeArea())
+        .background(FondDuJour())
         .sheet(isPresented: $plans) { PlansVue().environmentObject(etat) }
         .task(id: cle) {
             chargement = true
             let lecture = plan.lecture(jour: etat.d.jourPlan)
             let version = etat.version
-            blocs = await Task.detached(priority: .userInitiated) {
-                lecture.map { Bloc(chapitre: $0, versets: Bible.versets($0, version: version)) }
+            lignes = await Task.detached(priority: .userInitiated) {
+                var r: [Ligne] = []
+                for c in lecture {
+                    for v in Bible.versets(c, version: version) {
+                        let titre = lecture.count > 1 && r.last?.chapitre != c ? c.reference : nil
+                        r.append(Ligne(id: "\(c.reference):\(v.0)", titre: titre, chapitre: c, numero: v.0, texte: v.1))
+                    }
+                }
+                return r
             }.value
             chargement = false
+            visibles.indices = []
+            // Reprise : temps déjà lu et dernier verset vu sur ce passage.
+            let d = Partage.defaults
+            secondes = d.string(forKey: "lectureCle") == cle ? d.integer(forKey: "lectureSecondes") : 0
+            if let pos = d.string(forKey: "lecturePosition"), pos.hasPrefix(cle + "|") {
+                let id = String(pos.dropFirst(cle.count + 1))
+                if id != lignes.first?.id { cible = id }
+            }
         }
         .onReceive(horloge) { _ in
-            guard phase == .active else { return }
+            guard phase == .active, !chargement else { return }
             secondes += 1
+            nonCompte += 1
             etat.ajouterLecture(1)
+            if nonCompte >= 10 {
+                vider()
+                Partage.defaults.set(cle, forKey: "lectureCle")
+                Partage.defaults.set(secondes, forKey: "lectureSecondes")
+            }
         }
+        .onDisappear {
+            vider()
+            Partage.defaults.set(cle, forKey: "lectureCle")
+            Partage.defaults.set(secondes, forKey: "lectureSecondes")
+        }
+    }
+
+    private func vider() {
+        etat.ajouterTemps(nonCompte)
+        nonCompte = 0
+    }
+
+    /// Retient le premier verset visible, pour reprendre la lecture au même endroit.
+    private func vu(_ i: Int, _ visible: Bool) {
+        if visible { visibles.indices.insert(i) } else { visibles.indices.remove(i) }
+        guard let premier = visibles.indices.min(), premier < lignes.count else { return }
+        Partage.defaults.set("\(cle)|\(lignes[premier].id)", forKey: "lecturePosition")
     }
 
     /// Barre d'avancement du plan : une case par jour pour les plans courts, une jauge sinon.
@@ -145,12 +223,12 @@ struct LectureVue: View {
         }
     }
 
-    private func verset(_ c: Chapitre, _ v: (Int, String)) -> some View {
-        let cle = "\(c.reference):\(v.0)"
+    private func verset(_ l: Ligne) -> some View {
+        let cle = l.id
         let garde = etat.d.versetsGardes.contains(cle)
         return Button { etat.garderVerset(cle) } label: {
-            (Text("\(v.0) ").font(Style.texte(11, .heavy)).foregroundColor(Style.rouge)
-             + Text(v.1).font(Style.verset(20)).foregroundColor(Style.encre))
+            (Text("\(l.numero) ").font(Style.texte(11, .heavy)).foregroundColor(Style.rouge)
+             + Text(l.texte).font(Style.verset(20)).foregroundColor(Style.encre))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12).padding(.vertical, 8)

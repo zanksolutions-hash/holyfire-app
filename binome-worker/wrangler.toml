@@ -1,0 +1,8 @@
+name = "holyfire-binome"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "BINOME"
+id = "1ee358909b114d84905a171891a45467"

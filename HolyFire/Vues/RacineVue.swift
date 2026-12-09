@@ -5,44 +5,98 @@ enum Onglet { case accueil, bible, flamme, moments, priere }
 struct RacineVue: View {
     @EnvironmentObject var etat: Etat
     @EnvironmentObject var verrou: Verrou
+    @ObservedObject private var nav = Navigation.shared
+    @ObservedObject private var binome = BinomeService.shared
     @Environment(\.scenePhase) private var phase
     @AppStorage("bienvenueVue") private var bienvenueVue = false
     @State private var onglet: Onglet = .accueil
     private let horloge = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        Group {
-            if !bienvenueVue {
-                BienvenueVue { bienvenueVue = true; verrou.planifier(etat.tousLesMoments) }
-            } else if etat.verrouAffiche {
-                VerrouVue()
-            } else {
-                ZStack(alignment: .bottom) {
-                    Group {
-                        switch onglet {
-                        case .accueil: AccueilVue(onglet: $onglet)
-                        case .bible: LectureVue(fermer: { onglet = .accueil }, barre: true)
-                        case .flamme: FlammeEcran(onglet: $onglet)
-                        case .moments: MomentsVue(retour: { onglet = .accueil })
-                        case .priere: PriereVue(fermer: { onglet = .accueil }, barre: true)
-                        }
+        ZStack(alignment: .top) {
+            Group {
+                if !bienvenueVue {
+                    BienvenueVue {
+                        bienvenueVue = true
+                        verrou.planifier(etat.tousLesMoments)
+                        planifierRappels()
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    BarreOnglets(onglet: $onglet)
+                } else if etat.verrouAffiche {
+                    VerrouVue()
+                } else {
+                    ZStack(alignment: .bottom) {
+                        Group {
+                            switch onglet {
+                            case .accueil: AccueilVue(onglet: $onglet)
+                            case .bible: LectureVue(fermer: { onglet = .accueil }, barre: true)
+                            case .flamme: FlammeEcran(onglet: $onglet)
+                            case .moments: MomentsVue(retour: { onglet = .accueil })
+                            case .priere: PriereVue(fermer: { onglet = .accueil }, barre: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        BarreOnglets(onglet: $onglet)
+                    }
+                    .background(FondDuJour())
                 }
-                .background(Style.creme.ignoresSafeArea())
+            }
+            if etat.libere {
+                LibereVue().transition(.opacity).zIndex(2)
+            }
+            if let m = binome.message {
+                Bandeau(texte: m)
+                    .padding(.top, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(3)
+                    .onTapGesture { binome.message = nil }
             }
         }
-        .sheet(item: $etat.niveauAtteint) { n in PalierVue(niveau: n) }
+        .animation(.easeInOut(duration: 0.35), value: etat.libere)
+        .animation(.spring(response: 0.45, dampingFraction: 0.8), value: binome.message)
+        .fullScreenCover(item: $etat.niveauAtteint) { n in PalierVue(niveau: n) }
         .onChange(of: phase) { p in
             if p == .active {
                 etat.rafraichir()
                 verrou.rafraichirAutorisation()
+                planifierRappels()
+                Task {
+                    await etat.preparerVersets()
+                    await binome.synchroniser(etat)
+                }
+            } else if p == .background {
+                FondBinome.planifier()
             }
         }
-        .onChange(of: etat.moments) { _ in verrou.planifier(etat.tousLesMoments) }
+        .onChange(of: etat.moments) { _ in
+            verrou.planifier(etat.tousLesMoments)
+            planifierRappels()
+        }
         .onChange(of: etat.reveil) { _ in verrou.planifier(etat.tousLesMoments) }
+        .onChange(of: etat.missionsFaites) { _ in
+            planifierRappels()
+            Task { await binome.synchroniser(etat) }
+        }
         .onReceive(horloge) { _ in etat.rafraichir() }
+        .onOpenURL { nav.ouvrir(url: $0) }
+        .onChange(of: nav.demande) { o in
+            guard let o, bienvenueVue else { return }
+            onglet = o
+            nav.demande = nil
+        }
+        .task {
+            ActiviteEnCours.nettoyer()
+            etat.publierInstantane()
+            await etat.preparerVersets()
+            if let o = nav.demande, bienvenueVue {
+                onglet = o
+                nav.demande = nil
+            }
+        }
+    }
+
+    private func planifierRappels() {
+        guard bienvenueVue else { return }
+        Rappels.planifier(etat.moments, faitAujourdhui: etat.missionsFaites > 0)
     }
 }
 
@@ -55,8 +109,11 @@ struct BarreOnglets: View {
         HStack(spacing: 0) {
             bouton(.accueil, "house.fill", "Accueil")
             bouton(.bible, "book.fill", "Bible")
-            Button { onglet = .flamme } label: {
-                FlammeVue(largeur: etat.largeurFlammeBarre, rang: etat.niveau.rang)
+            Button {
+                Haptique.leger()
+                onglet = .flamme
+            } label: {
+                FlammeVue(largeur: etat.largeurFlammeBarre, rang: etat.niveau.rang, vigueur: etat.vigueur)
                     .frame(width: 70, height: 80, alignment: .bottom)
                     .shadow(color: Style.orange.opacity(0.45), radius: 10, y: 6)
             }
@@ -76,7 +133,10 @@ struct BarreOnglets: View {
     }
 
     private func bouton(_ o: Onglet, _ icone: String, _ nom: String) -> some View {
-        Button { onglet = o } label: {
+        Button {
+            if onglet != o { Haptique.leger() }
+            onglet = o
+        } label: {
             VStack(spacing: 3) {
                 Image(systemName: icone).font(.system(size: 19, weight: .semibold))
                 Text(nom).font(Style.texte(10, .bold))

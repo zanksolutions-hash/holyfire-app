@@ -5,6 +5,7 @@ struct FlammeEcran: View {
     @Binding var onglet: Onglet
     @EnvironmentObject var etat: Etat
     @State private var examen = false
+    @State private var binome = false
 
     var body: some View {
         ScrollView {
@@ -34,6 +35,10 @@ struct FlammeEcran: View {
                 }
                 ForEach(Mission.allCases) { m in ligne(m) }
 
+                repos
+
+                Button { binome = true } label: { CarteBinome() }
+
                 Text("Badges").font(Style.titre(17)).padding(.top, 4)
                 HStack(spacing: 8) {
                     badge("7 j", "7 jours", etat.d.meilleureSerie >= 7)
@@ -41,10 +46,37 @@ struct FlammeEcran: View {
                     badge("6 h", "Avant l'aube", etat.d.aube)
                     badge("Ps", "Plan fini", etat.d.xp >= 600)
                 }
+                HStack(spacing: 8) {
+                    badge("✓", "Exaucé", !etat.sujetsExauces.isEmpty)
+                    badge("1 v", "Verset appris", !etat.d.versetsAppris.isEmpty)
+                    badge("4 v", "4 versets", etat.d.versetsAppris.count >= 4)
+                    badge("100", "100 jours", etat.d.meilleureSerie >= 100)
+                }
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 130)
         }
-        .sheet(isPresented: $examen) { ExamenVue() }
+        .sheet(isPresented: $examen) { ExamenVue().environmentObject(etat) }
+        .sheet(isPresented: $binome) { BinomeVue().environmentObject(etat) }
+    }
+
+    /// Le joker de repos : un jour manqué par semaine sans perdre la série.
+    private var repos: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "moon.zzz.fill").font(.system(size: 18, weight: .bold))
+                .foregroundStyle(etat.d.reposDispo ? Style.indigo : Style.gris)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Style.lavande))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(etat.d.reposDispo ? "Joker de repos disponible" : "Joker de repos utilisé").font(Style.texte(14, .heavy))
+                Text(etat.d.reposDispo ? "Un jour manqué cette semaine ne casse pas ta série."
+                                       : "Lis deux jours de suite pour le regagner, ou attends lundi.")
+                    .font(Style.texte(12, .bold)).foregroundStyle(Style.gris)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Style.encre)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white))
     }
 
     private var heros: some View {
@@ -53,7 +85,7 @@ struct FlammeEcran: View {
                 Circle().fill(RadialGradient(colors: [Style.orange.opacity(0.4), .clear], center: .center, startRadius: 0, endRadius: 115))
                     .frame(width: 230, height: 230).offset(y: 40)
                 Braises().frame(height: 170)
-                FlammeVue(largeur: etat.largeurFlamme, rang: etat.niveau.rang)
+                FlammeVue(largeur: etat.largeurFlamme, rang: etat.niveau.rang, vigueur: etat.vigueur, interactive: true)
                 if let g = etat.gain {
                     Text(g).font(Style.titre(20)).foregroundStyle(Style.rouge)
                         .offset(x: 80, y: -120)
@@ -150,7 +182,7 @@ struct ExamenVue: View {
             HStack(alignment: .top) {
                 Text("Relis ta journée avec Dieu").font(Style.titre(26))
                 Spacer()
-                BoutonRetour(icone: "xmark") { fermer() }
+                BoutonRetour(icone: "xmark", sombre: true) { fermer() }
             }
             VStack(alignment: .leading, spacing: 10) {
                 Text("Où as-tu vu Dieu aujourd'hui ?")
@@ -158,11 +190,12 @@ struct ExamenVue: View {
                 Text("Pour quoi veux-tu le remercier ?")
             }
             .font(Style.verset(20))
+            .foregroundStyle(Color.white.opacity(0.88))
             TextField("Une phrase à garder", text: $note, axis: .vertical)
                 .lineLimit(3...5)
                 .font(Style.texte(15, .medium))
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.08)))
             Spacer(minLength: 0)
             BoutonFeu(titre: etat.fait(.examen) ? "Déjà fait ce soir" : "Terminer ma journée · +15 XP", actif: !etat.fait(.examen)) {
                 let t = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -171,9 +204,18 @@ struct ExamenVue: View {
                 fermer()
             }
         }
+        .foregroundStyle(.white)
         .padding(20).padding(.top, 10)
-        .background(Style.creme.ignoresSafeArea())
+        .background(
+            ZStack(alignment: .top) {
+                Style.nuit
+                Circle().fill(RadialGradient(colors: [Style.indigo.opacity(0.55), .clear], center: .center, startRadius: 0, endRadius: 220))
+                    .frame(width: 440, height: 440).offset(y: -200)
+            }
+            .ignoresSafeArea()
+        )
         .presentationDetents([.large])
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -218,43 +260,9 @@ struct PalierVue: View {
         .padding(22).padding(.top, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Style.nuit.ignoresSafeArea())
-        .onAppear { withAnimation(.spring(response: 0.8, dampingFraction: 0.55).delay(0.15)) { entree = true } }
-    }
-}
-
-/// Premier lancement : le lieu secret, puis l'autorisation Temps d'écran.
-struct BienvenueVue: View {
-    var termine: () -> Void
-    @EnvironmentObject var verrou: Verrou
-
-    var body: some View {
-        VStack(spacing: 22) {
-            Spacer()
-            ZStack(alignment: .bottom) {
-                Circle().fill(RadialGradient(colors: [Style.orange.opacity(0.5), .clear], center: .center, startRadius: 0, endRadius: 120))
-                    .frame(width: 240, height: 240).offset(y: 50)
-                Braises().frame(height: 200)
-                FlammeVue(largeur: 110, rang: 2)
-            }
-            .frame(height: 210)
-            .clipped()
-            Text("Holy Fire").font(Style.titre(40))
-            Text("« Mais quand tu pries, entre dans ta chambre, ferme ta porte, et prie ton Père qui est là dans le lieu secret. »")
-                .font(Style.verset(20)).multilineTextAlignment(.center)
-            Text("Matthieu 6:6 · Segond 1910").font(Style.texte(13, .bold)).foregroundStyle(Style.ambre)
-            Text("Aux moments que tu choisis, tes applis se mettent en pause jusqu'à la fin de ton temps avec Dieu.")
-                .font(Style.texte(15, .medium)).foregroundStyle(Color.white.opacity(0.72)).multilineTextAlignment(.center)
-            Spacer()
-            BoutonFeu(titre: "Commencer") {
-                Task {
-                    await verrou.demander()
-                    termine()
-                }
-            }
+        .onAppear {
+            Haptique.fete()
+            withAnimation(.spring(response: 0.8, dampingFraction: 0.55).delay(0.15)) { entree = true }
         }
-        .foregroundStyle(.white)
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Style.nuit.ignoresSafeArea())
     }
 }

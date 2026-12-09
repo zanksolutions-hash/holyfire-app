@@ -20,15 +20,7 @@ struct Niveau: Identifiable, Equatable {
     var suivant: Niveau? { rang < 4 ? Niveau.tous[rang + 1] : nil }
 
     /// Bas et haut du dégradé de la flamme.
-    var couleurs: (Color, Color) {
-        switch rang {
-        case 0: return (Color(hex: 0xFFC24D), Color(hex: 0xFFE9A8))
-        case 1: return (Color(hex: 0xFF7A2E), Color(hex: 0xFFC24D))
-        case 2: return (Color(hex: 0xFF4D2E), Color(hex: 0xFFB547))
-        case 3: return (Color(hex: 0xE8321E), Color(hex: 0xFF9A3D))
-        default: return (Color(hex: 0xC4210F), Color(hex: 0xFF7A2E))
-        }
-    }
+    var couleurs: (Color, Color) { Teintes.flamme(rang) }
 
     var recompense: String {
         switch rang {
@@ -163,17 +155,10 @@ struct PlanLecture: Identifiable {
 }
 
 enum Jour {
-    private static let format: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    static func cle(_ date: Date) -> String { format.string(from: date) }
+    static func cle(_ date: Date) -> String { CleJour.de(date) }
     static var aujourdhui: String { cle(Date()) }
-    static var hier: String { cle(Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()) }
+    static var hier: String { CleJour.decale(Date(), jours: -1) }
+    static var avantHier: String { CleJour.decale(Date(), jours: -2) }
     static var semaine: String {
         let c = Calendar(identifier: .iso8601)
         let comp = c.dateComponents([.yearForWeekOfYear, .weekOfYear], from: Date())
