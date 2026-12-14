@@ -10,11 +10,25 @@ struct FlammeVue: View {
     @State private var vacille = false
     @State private var respire = false
     @State private var souffle = false
+    @AppStorage(StyleFlamme.cle) private var style = StyleFlamme.meche.rawValue
 
     var body: some View {
+        if let st = StyleFlamme(rawValue: style), st != .classique {
+            MascotteVue(style: st, rang: rang, interactive: interactive)
+                .frame(width: largeur * 1.2, height: largeur * 4 / 3)
+                .saturation(0.35 + 0.65 * vigueur)
+                .opacity(0.55 + 0.45 * vigueur)
+                .animation(.spring(response: 0.6, dampingFraction: 0.55), value: largeur)
+                .animation(.easeInOut(duration: 0.8), value: vigueur)
+        } else {
+            classique
+        }
+    }
+
+    private var classique: some View {
         let c = Niveau.tous[min(max(rang, 0), 4)].couleurs
         let degrade = LinearGradient(colors: [c.0, c.1], startPoint: .bottom, endPoint: .top)
-        HStack(alignment: .bottom, spacing: -largeur * 0.3) {
+        return HStack(alignment: .bottom, spacing: -largeur * 0.3) {
             if rang >= 3 { langue(largeur * 0.55, degrade, inverse: true) }
             ZStack {
                 FlammeForme()

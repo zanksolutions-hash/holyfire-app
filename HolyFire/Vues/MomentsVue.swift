@@ -8,6 +8,7 @@ struct MomentsVue: View {
     @EnvironmentObject var verrou: Verrou
     @State private var edition: Moment?
     @State private var choixApplis = false
+    @AppStorage(StyleFlamme.cle) private var styleFlamme = StyleFlamme.meche.rawValue
 
     var body: some View {
         ScrollView {
@@ -35,6 +36,8 @@ struct MomentsVue: View {
                 }
 
                 verrouCarte
+
+                flammeCarte
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 120)
         }
@@ -125,6 +128,44 @@ struct MomentsVue: View {
         .foregroundStyle(.white)
         .padding(18)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Style.encre))
+    }
+
+    /// Choix de l'apparence de la flamme, partout dans l'appli.
+    private var flammeCarte: some View {
+        Carte {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Ma flamme").font(Style.texte(16, .heavy))
+                HStack(spacing: 10) {
+                    ForEach(StyleFlamme.allCases) { st in
+                        let choisi = styleFlamme == st.rawValue
+                        Button {
+                            Haptique.leger()
+                            styleFlamme = st.rawValue
+                        } label: {
+                            VStack(spacing: 6) {
+                                Group {
+                                    if st == .classique { FlammeSimple(rang: etat.niveau.rang) }
+                                    else { MascotteVue(style: st, rang: etat.niveau.rang) }
+                                }
+                                .frame(height: 72)
+                                Text(st.nom).font(Style.texte(13, .heavy)).foregroundStyle(Style.encre)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 110)
+                            .padding(.vertical, 8)
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(Style.encre.opacity(choisi ? 0.08 : 0.03)))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .stroke(choisi ? Style.orange : .clear, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Flamme \(st.nom)")
+                        .accessibilityAddTraits(choisi ? .isSelected : [])
+                    }
+                }
+                Text((StyleFlamme(rawValue: styleFlamme) ?? .meche).description)
+                    .font(Style.texte(12, .medium)).foregroundStyle(Style.gris)
+            }
+        }
     }
 
     private var verrouCarte: some View {
