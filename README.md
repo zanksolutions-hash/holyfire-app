@@ -57,6 +57,8 @@ La version affichée vient du fichier `VERSION` ; le numéro de build est celui 
 - Notification à chaque moment (toucher = la prière démarre) et relance douce à 20:30 si rien n'a été fait.
 - Reprise de la prière et de la lecture là où on s'était arrêté ; la prière continue de compter téléphone verrouillé.
 - Premier lancement en 3 écrans (intro, heure et durée, premier plan).
-- Joker de repos (un jour manqué par semaine, regagné en lisant deux jours de suite), journal des sujets et des exaucements, récap de la semaine à partager, verset de la semaine à remettre dans l'ordre, binôme.
+- Joker de repos (un jour manqué par semaine, regagné en lisant deux jours de suite), journal des sujets et des exaucements, récap de la semaine à partager, 3 versets du jour à remettre dans l'ordre (+5 XP chacun), binôme.
+- Prière guidée : retour libre entre les 5 étapes ; mode Hard (micro, volume seulement, rien d'enregistré) qui triple l'XP si la voix est entendue 90 % du temps hors étape Écoute.
+- Écran de la flamme : petit monde (ciel selon l'heure, foyer, décor qui s'enrichit par niveau) et choix Mèche, Tison ou Classique. Appli toujours en mode clair.
 
 Déployer le serveur du binôme : `node ../../suivi-worker/node_modules/wrangler/bin/wrangler.js deploy` depuis `binome-worker/`.

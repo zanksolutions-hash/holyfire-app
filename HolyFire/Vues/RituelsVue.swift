@@ -101,7 +101,7 @@ struct JournalVue: View {
     }
 }
 
-// MARK: Verset de la semaine (à remettre dans l'ordre)
+// MARK: Les 3 versets du jour (à remettre dans l'ordre)
 
 struct VersetSemaineVue: View {
     @EnvironmentObject var etat: Etat
@@ -111,24 +111,43 @@ struct VersetSemaineVue: View {
     @State private var places = 0
     @State private var faux: Int?
     @State private var texte = ""
+    @State private var choix = 0
 
     struct Morceau: Identifiable, Equatable {
         let id: Int
         let texte: String
     }
 
-    private let ref = VersetsChoisis.deLaSemaine(Date())
+    private let refs = VersetsChoisis.troisDuJour(Date())
+    private var ref: RefVerset { refs[choix] }
     private var fini: Bool { !morceaux.isEmpty && places == morceaux.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("VERSET DE LA SEMAINE").font(Style.texte(12, .heavy)).tracking(1.2).foregroundStyle(Style.rouge)
+                    Text("VERSET \(choix + 1) SUR 3 AUJOURD'HUI").font(Style.texte(12, .heavy)).tracking(1.2).foregroundStyle(Style.rouge)
                     Text(ref.reference).font(Style.titre(26))
                 }
                 Spacer()
                 BoutonRetour(icone: "xmark") { fermer() }
+            }
+
+            HStack(spacing: 8) {
+                ForEach(0..<3, id: \.self) { i in
+                    Button {
+                        Haptique.leger()
+                        choix = i
+                    } label: {
+                        HStack(spacing: 5) {
+                            if etat.versetAppris(i) { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)) }
+                            Text(refs[i].reference).font(Style.texte(12, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(i == choix ? Color.white : Style.encre)
+                        .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 36)
+                        .background(Capsule().fill(i == choix ? Style.encre : Color.white))
+                    }
+                }
             }
 
             Text(morceaux.prefix(places).map(\.texte).joined(separator: " ") + (fini ? "" : " …"))
@@ -141,8 +160,8 @@ struct VersetSemaineVue: View {
             if fini {
                 VStack(spacing: 10) {
                     FlammeVue(largeur: 60, rang: etat.niveau.rang)
-                    Text(etat.versetApprisCetteSemaine ? "Gardé dans ton cœur" : "Bravo").font(Style.titre(22))
-                    Text("Reviens demain le refaire de mémoire : c'est ainsi qu'il reste.")
+                    Text(etat.versetAppris(choix) ? "Gardé dans ton cœur" : "Bravo").font(Style.titre(22))
+                    Text(choix < 2 && !etat.versetAppris(choix + 1) ? "Passe au verset suivant, +5 XP chacun." : "Refais-le ce soir de mémoire : c'est ainsi qu'il reste.")
                         .font(Style.texte(14, .medium)).foregroundStyle(Style.gris).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
@@ -168,12 +187,17 @@ struct VersetSemaineVue: View {
             Spacer(minLength: 0)
 
             if fini {
-                BoutonFeu(titre: "Recommencer") { preparer() }
+                if choix < 2 {
+                    BoutonFeu(titre: "Verset suivant") { choix += 1 }
+                } else {
+                    BoutonFeu(titre: "Recommencer") { preparer() }
+                }
             }
         }
         .padding(20)
         .background(Style.creme.ignoresSafeArea())
-        .task {
+        .task(id: choix) {
+            morceaux = []
             let v = etat.version
             let r = ref
             texte = await Task.detached { r.texte(v) ?? "" }.value
@@ -205,7 +229,7 @@ struct VersetSemaineVue: View {
             Haptique.leger()
             places += 1
             if fini {
-                if etat.versetApprisCetteSemaine { Haptique.succes() } else { etat.apprendreVerset() }
+                if etat.versetAppris(choix) { Haptique.succes() } else { etat.apprendreVerset(choix) }
             }
         } else {
             Haptique.erreur()

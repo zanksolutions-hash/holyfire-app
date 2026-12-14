@@ -10,7 +10,13 @@ struct PriereVue: View {
     @Environment(\.scenePhase) private var phase
     @State private var secondes = 0
     @State private var enMarche = true
-    @State private var etapeChoisie = 0
+    @State private var etape = 0
+    @State private var dernierAuto = 0
+    @StateObject private var ecoute = EcouteVoix()
+    @AppStorage("priereHard") private var hard = false
+    /// Mode Hard : secondes passées dans les étapes où l'on parle, et celles où une voix a été entendue.
+    @State private var aParler = 0
+    @State private var entendu = 0
     @State private var nonCompte = 0
     @State private var parti: Date?
     @State private var repris = false
@@ -19,7 +25,10 @@ struct PriereVue: View {
 
     private var total: Int { max(60, (etat.momentEnCours?.priereMin ?? 10) * 60) }
     private var etapeAuto: Int { min(4, secondes * 5 / total) }
-    private var etape: Int { max(etapeAuto, etapeChoisie) }
+    /// Part du temps de parole où la voix a été entendue (mode Hard).
+    private var partVoix: Double { aParler == 0 ? 0 : Double(entendu) / Double(aParler) }
+    /// Le x3 se gagne avec 90 % de voix sur au moins la moitié du temps de parole prévu.
+    private var hardGagne: Bool { hard && partVoix >= 0.9 && aParler >= total * 4 / 10 }
     private var reste: Int { max(0, total - secondes) }
 
     var body: some View {
@@ -37,6 +46,16 @@ struct PriereVue: View {
                 Spacer()
                 Text("Prière guidée · \(total / 60) min").font(Style.texte(14, .bold)).foregroundStyle(Color.white.opacity(0.7))
                 Spacer()
+                Button {
+                    Haptique.leger()
+                    hard.toggle()
+                } label: {
+                    Text("Hard").font(Style.texte(13, .heavy))
+                        .foregroundStyle(hard ? Style.nuit : Color.white.opacity(0.8))
+                        .padding(.horizontal, 12).frame(height: 36)
+                        .background(Capsule().fill(hard ? AnyShapeStyle(Style.feu) : AnyShapeStyle(Color.white.opacity(0.08))))
+                }
+                .accessibilityLabel(hard ? "Mode Hard activé" : "Activer le mode Hard")
                 Button { journal = true } label: {
                     Image(systemName: "list.bullet.rectangle").font(.system(size: 16, weight: .bold))
                         .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.08)))
@@ -63,11 +82,14 @@ struct PriereVue: View {
 
             HStack(spacing: 6) {
                 ForEach(0..<EtapePriere.toutes.count, id: \.self) { i in
-                    Text(EtapePriere.toutes[i].nom)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.3)) { etape = i }
+                    } label: { Text(EtapePriere.toutes[i].nom)
                         .font(Style.texte(13, .heavy))
                         .padding(.horizontal, 11).padding(.vertical, 8)
                         .foregroundStyle(i == etape ? Style.nuit : (i < etape ? Style.ambre : Color.white.opacity(0.55)))
                         .background(Capsule().fill(i == etape ? Color.white : (i < etape ? Style.ambre.opacity(0.18) : Color.white.opacity(0.06))))
+                    }
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: etape)
@@ -99,6 +121,8 @@ struct PriereVue: View {
             .id(etape)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
 
+            if hard { bandeauHard }
+
             Spacer(minLength: 0)
 
             HStack(spacing: 12) {
@@ -111,9 +135,19 @@ struct PriereVue: View {
                         .frame(width: 60, height: 60).background(Circle().fill(Color.white.opacity(0.1)))
                 }
                 .accessibilityLabel(enMarche ? "Pause" : "Reprendre")
+                Button {
+                    Haptique.leger()
+                    withAnimation(.easeInOut(duration: 0.3)) { etape = max(0, etape - 1) }
+                } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 20, weight: .bold))
+                        .frame(width: 60, height: 60).background(Circle().fill(Color.white.opacity(0.1)))
+                }
+                .disabled(etape == 0)
+                .opacity(etape == 0 ? 0.35 : 1)
+                .accessibilityLabel("Étape précédente")
                 BoutonFeu(titre: etape < 4 ? "Étape suivante" : (reste == 0 ? "Amen" : "Rester dans l'écoute")) {
                     if etape < 4 {
-                        withAnimation(.easeInOut(duration: 0.3)) { etapeChoisie = etape + 1 }
+                        withAnimation(.easeInOut(duration: 0.3)) { etape += 1 }
                     } else if reste == 0 { fermer?() }
                 }
             }
@@ -127,8 +161,20 @@ struct PriereVue: View {
         .onAppear {
             reprendre()
             activite()
+            if hard && secondes < total { Task { await ecoute.demarrer() } }
+        }
+        .onChange(of: hard) { h in
+            if h && secondes < total { Task { await ecoute.demarrer() } } else { ecoute.arreter() }
+        }
+        .onChange(of: secondes) { _ in
+            // L'étape avance seule avec le temps, mais on peut revenir en arrière à tout moment.
+            if etapeAuto > dernierAuto {
+                dernierAuto = etapeAuto
+                if etape < etapeAuto { withAnimation(.easeInOut(duration: 0.3)) { etape = etapeAuto } }
+            }
         }
         .onDisappear {
+            ecoute.arreter()
             vider()
             sauverReprise()
             ActiviteEnCours.finir()
@@ -149,6 +195,11 @@ struct PriereVue: View {
         }
         .onReceive(horloge) { _ in
             guard enMarche, phase == .active, secondes < total else { return }
+            if hard && etape < 4 {
+                ecoute.battement()
+                aParler += 1
+                if ecoute.voix { entendu += 1 }
+            }
             avancer(1)
         }
     }
@@ -165,7 +216,8 @@ struct PriereVue: View {
         }
         if secondes >= total {
             vider()
-            etat.accomplir(.priere)
+            ecoute.arreter()
+            etat.accomplir(.priere, multiplicateur: hardGagne ? 3 : 1)
             Partage.defaults.removeObject(forKey: "priereJour")
             ActiviteEnCours.finir()
         }
@@ -196,7 +248,10 @@ struct PriereVue: View {
         let s = d.integer(forKey: "priereSecondes")
         if s > 0 && s < total {
             secondes = s
-            etapeChoisie = min(4, d.integer(forKey: "priereEtape"))
+            etape = min(4, d.integer(forKey: "priereEtape"))
+            dernierAuto = etapeAuto
+            aParler = d.integer(forKey: "priereParler")
+            entendu = d.integer(forKey: "priereEntendu")
         }
     }
 
@@ -206,5 +261,37 @@ struct PriereVue: View {
         d.set(Jour.aujourdhui, forKey: "priereJour")
         d.set(secondes, forKey: "priereSecondes")
         d.set(etape, forKey: "priereEtape")
+        d.set(aParler, forKey: "priereParler")
+        d.set(entendu, forKey: "priereEntendu")
+    }
+
+    /// Bandeau du mode Hard : part de prière à voix haute et état du micro.
+    private var bandeauHard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: ecoute.refuse ? "mic.slash.fill" : (ecoute.voix ? "waveform" : "mic.fill"))
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(ecoute.voix ? Style.ambre : Color.white.opacity(0.7))
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Color.white.opacity(0.08)))
+            VStack(alignment: .leading, spacing: 2) {
+                if ecoute.refuse {
+                    Text("Micro refusé").font(Style.texte(14, .heavy))
+                    Text("Autorise le micro dans Réglages > Holy Fire pour jouer en Hard.")
+                        .font(Style.texte(12, .semibold)).foregroundStyle(Color.white.opacity(0.65))
+                } else if etape == 4 {
+                    Text("Écoute : silence permis").font(Style.texte(14, .heavy))
+                    Text("Voix haute jusqu'ici : \(Int(partVoix * 100)) %, il faut 90 % pour le x3.")
+                        .font(Style.texte(12, .semibold)).foregroundStyle(Color.white.opacity(0.65))
+                } else {
+                    Text("Hard · XP x3 à 90 % de voix haute").font(Style.texte(14, .heavy))
+                    Text("Voix haute : \(Int(partVoix * 100)) %. Garde l'écran ouvert, rien n'est enregistré.")
+                        .font(Style.texte(12, .semibold)).foregroundStyle(Color.white.opacity(0.65))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .stroke(partVoix >= 0.9 && aParler > 0 ? Style.ambre : Color.white.opacity(0.12), lineWidth: 1.5))
     }
 }

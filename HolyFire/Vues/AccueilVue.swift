@@ -40,8 +40,8 @@ struct AccueilVue: View {
                 Button { feuille = .binome } label: { CarteBinome() }
 
                 HStack(spacing: 12) {
-                    petiteCarte("Verset de la semaine", VersetsChoisis.deLaSemaine(Date()).reference,
-                                etat.versetApprisCetteSemaine ? "Appris" : "+15 XP", Style.lavande, Style.indigo) { feuille = .verset }
+                    petiteCarte("3 versets du jour", VersetsChoisis.troisDuJour(Date())[0].reference + "…",
+                                "\(etat.versetsApprisAujourdhui)/3 appris", Style.lavande, Style.indigo) { feuille = .verset }
                     petiteCarte("Mes sujets", sousTitreSujets, etat.sujetsExauces.isEmpty ? "Journal" : "\(etat.sujetsExauces.count) exaucé\(etat.sujetsExauces.count > 1 ? "s" : "")",
                                 Style.sauge, Style.vert) { feuille = .journal }
                 }

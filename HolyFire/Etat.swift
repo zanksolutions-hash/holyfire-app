@@ -206,7 +206,7 @@ final class Etat: ObservableObject {
         }
     }
 
-    func accomplir(_ m: Mission) {
+    func accomplir(_ m: Mission, multiplicateur: Int = 1) {
         nouveauJourSiBesoin()
         guard !fait(m) else { return }
         let a = Jour.aujourdhui
@@ -226,7 +226,7 @@ final class Etat: ObservableObject {
         }
         if Calendar.current.component(.hour, from: Date()) < 7 { d.aube = true }
         let prolongee = compterLeJour()
-        gagner(m.xp)
+        gagner(m.xp * multiplicateur)
         if prolongee { Haptique.fete() } else { Haptique.succes() }
     }
 
@@ -442,14 +442,15 @@ final class Etat: ObservableObject {
 
     func retirerSujet(_ id: UUID) { d.sujets.removeAll { $0.id == id } }
 
-    // MARK: Verset de la semaine
+    // MARK: Versets du jour (trois à apprendre par cœur)
 
-    var versetApprisCetteSemaine: Bool { d.versetsAppris.contains(Jour.semaine) }
+    func versetAppris(_ i: Int) -> Bool { d.versetsAppris.contains("\(Jour.aujourdhui)-\(i)") }
+    var versetsApprisAujourdhui: Int { (0..<3).filter(versetAppris).count }
 
-    func apprendreVerset() {
-        guard !versetApprisCetteSemaine else { return }
-        d.versetsAppris = Array((d.versetsAppris + [Jour.semaine]).suffix(120))
-        gagner(15)
+    func apprendreVerset(_ i: Int) {
+        guard !versetAppris(i) else { return }
+        d.versetsAppris = Array((d.versetsAppris + ["\(Jour.aujourdhui)-\(i)"]).suffix(400))
+        gagner(5)
         Haptique.fete()
     }
 }

@@ -36,6 +36,8 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
+        UIUserInterfaceStyle: Light
+        NSMicrophoneUsageDescription: "En mode Hard, Holy Fire écoute si tu pries à voix haute. Seul le volume est mesuré : rien n'est enregistré ni envoyé."
         CFBundleDevelopmentRegion: fr
         NSSupportsLiveActivities: true
         UIBackgroundModes:

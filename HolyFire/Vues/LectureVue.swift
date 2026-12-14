@@ -168,7 +168,8 @@ struct LectureVue: View {
             secondes = d.string(forKey: "lectureCle") == cle ? d.integer(forKey: "lectureSecondes") : 0
             if let pos = d.string(forKey: "lecturePosition"), pos.hasPrefix(cle + "|") {
                 let id = String(pos.dropFirst(cle.count + 1))
-                if id != lignes.first?.id { cible = id }
+                // Au début du passage, on reste en haut pour voir le titre et le premier verset.
+                if let i = lignes.firstIndex(where: { $0.id == id }), i >= 6 { cible = id }
             }
         }
         .onReceive(horloge) { _ in
@@ -197,7 +198,9 @@ struct LectureVue: View {
     /// Retient le premier verset visible, pour reprendre la lecture au même endroit.
     private func vu(_ i: Int, _ visible: Bool) {
         if visible { visibles.indices.insert(i) } else { visibles.indices.remove(i) }
-        guard let premier = visibles.indices.min(), premier < lignes.count else { return }
+        // On n'enregistre qu'à l'apparition d'un verset : en quittant l'écran, les versets disparaissent
+        // un à un et la position retenue glissait vers un verset au hasard (souvent le 4).
+        guard visible, let premier = visibles.indices.min(), premier < lignes.count else { return }
         Partage.defaults.set("\(cle)|\(lignes[premier].id)", forKey: "lecturePosition")
     }
 

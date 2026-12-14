@@ -28,6 +28,8 @@ struct FlammeEcran: View {
 
                 heros
 
+                Carte { ChoixFlamme() }
+
                 HStack {
                     Text("Alimente ta flamme").font(Style.titre(17))
                     Spacer()
@@ -81,20 +83,8 @@ struct FlammeEcran: View {
 
     private var heros: some View {
         VStack(spacing: 10) {
-            ZStack(alignment: .bottom) {
-                Circle().fill(RadialGradient(colors: [Style.orange.opacity(0.4), .clear], center: .center, startRadius: 0, endRadius: 115))
-                    .frame(width: 230, height: 230).offset(y: 40)
-                Braises().frame(height: 170)
-                FlammeVue(largeur: etat.largeurFlamme, rang: etat.niveau.rang, vigueur: etat.vigueur, interactive: true)
-                if let g = etat.gain {
-                    Text(g).font(Style.titre(20)).foregroundStyle(Style.rouge)
-                        .offset(x: 80, y: -120)
-                        .transition(.asymmetric(insertion: .scale.combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
-                }
-            }
-            .frame(height: 180)
-            .clipped()
-            .animation(.spring(response: 0.5, dampingFraction: 0.6), value: etat.gain)
+            MondeFlamme(hauteur: 420)
+                .padding(.horizontal, -8)
 
             HStack(alignment: .firstTextBaseline) {
                 Text("Niv. \(etat.niveau.rang + 1) · \(etat.niveau.nom)").font(Style.titre(20))
