@@ -9,27 +9,14 @@ struct FlammeEcran: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    BoutonRetour { onglet = .accueil }
-                    Text("Ma flamme").font(Style.titre(28))
-                    Spacer()
-                    HStack(spacing: 4) {
-                        FlammeForme().fill(Style.orange).frame(width: 12, height: 16)
-                        Text("\(etat.d.serie) j").font(Style.texte(13, .heavy))
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Capsule().fill(Color.white))
-                    Text("\(etat.d.xp) XP").font(Style.texte(13, .heavy)).monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Capsule().fill(Style.encre))
+            VStack(alignment: .leading, spacing: 0) {
+                // Premier écran : la flamme seule, son XP et sa progression.
+                GeometryReader { g in
+                    pagFlamme(g.size.height)
                 }
+                .containerRelativeFrame(.vertical)
 
-                heros
-
-                Carte { ChoixFlamme() }
-
+                VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("Alimente ta flamme").font(Style.titre(17))
                     Spacer()
@@ -38,6 +25,8 @@ struct FlammeEcran: View {
                 ForEach(Mission.allCases) { m in ligne(m) }
 
                 repos
+
+                Carte { ChoixFlamme() }
 
                 Button { binome = true } label: { CarteBinome() }
 
@@ -55,8 +44,11 @@ struct FlammeEcran: View {
                     badge("100", "100 jours", etat.d.meilleureSerie >= 100)
                 }
             }
-            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 130)
+                }
+                .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 130)
+            }
         }
+        .ignoresSafeArea(edges: .top)
         .sheet(isPresented: $examen) { ExamenVue().environmentObject(etat) }
         .sheet(isPresented: $binome) { BinomeVue().environmentObject(etat) }
     }
@@ -81,35 +73,51 @@ struct FlammeEcran: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white))
     }
 
-    private var heros: some View {
-        VStack(spacing: 10) {
-            MondeFlamme(hauteur: 420)
-                .padding(.horizontal, -8)
-
-            HStack(alignment: .firstTextBaseline) {
-                Text("Niv. \(etat.niveau.rang + 1) · \(etat.niveau.nom)").font(Style.titre(20))
-                Spacer()
-                Text(etat.niveau.suivant.map { "\($0.seuil - etat.d.xp) XP avant \($0.nom)" } ?? "Niveau maximum")
-                    .font(Style.texte(13, .bold)).foregroundStyle(Style.brun)
-            }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Style.encre.opacity(0.08))
-                    Capsule().fill(Style.feu).frame(width: max(12, g.size.width * CGFloat(etat.progression)))
-                        .animation(.spring(response: 0.6, dampingFraction: 0.7), value: etat.progression)
+    /// La flamme dans son monde, en plein écran.
+    private func pagFlamme(_ hauteur: CGFloat) -> some View {
+        ZStack {
+            MondeFlamme(hauteur: hauteur, arrondi: 0)
+            VStack(spacing: 0) {
+                HStack {
+                    BoutonRetour { onglet = .accueil }
+                    Spacer()
+                    HStack(spacing: 4) {
+                        FlammeForme().fill(Style.orange).frame(width: 12, height: 16)
+                        Text("\(etat.d.serie) j").font(Style.texte(13, .heavy)).foregroundStyle(Style.encre)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Capsule().fill(Color.white))
+                    .accessibilityLabel("\(etat.d.serie) jours d'affilée")
                 }
-            }
-            .frame(height: 12)
-            if etat.d.serie == 0 {
-                Text("Un jour sans temps avec Dieu ramène la flamme à l'étincelle. Elle repart dès aujourd'hui.")
-                    .font(Style.texte(12, .semibold)).foregroundStyle(Style.brun)
+                .padding(.horizontal, 20)
+                .padding(.top, 60)
+                Spacer()
+                VStack(spacing: 10) {
+                    Text("\(etat.d.xp) XP").font(Style.titre(40)).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("Niv. \(etat.niveau.rang + 1) · \(etat.niveau.nom)").font(Style.texte(15, .heavy)).opacity(0.85)
+                    GeometryReader { b in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.18))
+                            Capsule().fill(Style.feu).frame(width: max(12, b.size.width * CGFloat(etat.progression)))
+                                .animation(.spring(response: 0.6, dampingFraction: 0.7), value: etat.progression)
+                        }
+                    }
+                    .frame(height: 10)
+                    Text(etat.niveau.suivant.map { "\($0.seuil - etat.d.xp) XP avant \($0.nom)" } ?? "Niveau maximum")
+                        .font(Style.texte(13, .bold)).opacity(0.75)
+                }
+                .foregroundStyle(.white)
+                .padding(18)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Style.nuit.opacity(0.55)))
+                .padding(.horizontal, 20)
+                Image(systemName: "chevron.compact.up").font(.system(size: 26, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.top, 10)
+                    .accessibilityLabel("Glisse vers le haut pour les missions et les badges")
+                    .padding(.bottom, 104)
             }
         }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0xFFE2CF), Color(hex: 0xFFF6EE)], startPoint: .top, endPoint: .bottom))
-        )
     }
 
     private func ligne(_ m: Mission) -> some View {

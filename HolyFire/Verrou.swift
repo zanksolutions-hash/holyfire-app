@@ -18,6 +18,8 @@ final class Verrou: ObservableObject {
             if let data = try? JSONEncoder().encode(selection) {
                 Partage.defaults.set(data, forKey: Partage.cleSelection)
             }
+            // Sans ça, un moment déjà en cours gardait l'ancien voile (par exemple tout bloqué).
+            reposerSiActif()
         }
     }
 

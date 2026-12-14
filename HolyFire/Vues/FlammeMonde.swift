@@ -4,6 +4,7 @@ import SwiftUI
 struct MondeFlamme: View {
     @EnvironmentObject var etat: Etat
     var hauteur: CGFloat = 440
+    var arrondi: CGFloat = 32
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { ctx in
@@ -44,7 +45,7 @@ struct MondeFlamme: View {
                 .animation(.spring(response: 0.5, dampingFraction: 0.6), value: etat.gain)
             }
             .frame(height: hauteur)
-            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: arrondi, style: .continuous))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ta flamme \(etat.niveau.nom) dans son petit monde. Touche-la pour la faire réagir.")

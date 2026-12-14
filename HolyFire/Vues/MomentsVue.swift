@@ -1,5 +1,6 @@
 import SwiftUI
 import FamilyControls
+import ManagedSettings
 
 /// Les moments programmés à l'avance et le réglage du verrou.
 struct MomentsVue: View {
@@ -137,6 +138,23 @@ struct MomentsVue: View {
         Carte { ChoixFlamme() }
     }
 
+    /// Les applis et catégories choisies, avec leur icône et leur nom (fournis par iOS).
+    private func listeApplis(_ applis: [ApplicationToken], _ categories: [ActivityCategoryToken], titre: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(titre.uppercased()).font(Style.texte(11, .heavy)).tracking(1).foregroundStyle(Style.gris)
+            ForEach(Array(categories.prefix(6)), id: \.self) { c in
+                Label(c).labelStyle(.titleAndIcon).font(Style.texte(14, .semibold))
+            }
+            ForEach(Array(applis.prefix(12)), id: \.self) { a in
+                Label(a).labelStyle(.titleAndIcon).font(Style.texte(14, .semibold))
+            }
+            if applis.count > 12 { Text("et \(applis.count - 12) autres").font(Style.texte(12, .bold)).foregroundStyle(Style.gris) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Style.sable))
+    }
+
     private var verrouCarte: some View {
         Carte {
             VStack(alignment: .leading, spacing: 12) {
@@ -150,14 +168,14 @@ struct MomentsVue: View {
                     BoutonFeu(titre: "Autoriser Temps d'écran") { Task { await verrou.demander(); verrou.planifier(etat.tousLesMoments) } }
                 } else {
                     Picker("Ce que Holy Fire bloque", selection: $verrou.toutes) {
-                        Text("Toutes les applis").tag(true)
-                        Text("Applis choisies").tag(false)
+                        Text("Seulement certaines").tag(false)
+                        Text("Tout bloquer").tag(true)
                     }
                     .pickerStyle(.segmented)
                     if verrou.toutes {
                         Button { choixExceptions = true } label: {
                             HStack {
-                                Text("Applis toujours permises").font(Style.texte(15, .bold))
+                                Text("Sauf ces applis").font(Style.texte(15, .bold))
                                 Spacer()
                                 Text(verrou.nombreExceptions == 0 ? "Aucune" : "\(verrou.nombreExceptions)")
                                     .font(Style.texte(13, .heavy)).foregroundStyle(Style.rouge)
@@ -165,7 +183,10 @@ struct MomentsVue: View {
                             .foregroundStyle(Style.encre)
                             .frame(minHeight: 44)
                         }
-                        Text("Tout se met en pause sauf Holy Fire, les appels d'urgence et les applis permises (par exemple Plans ou l'appli de ta banque). Téléphone reste ouvert.")
+                        if verrou.nombreExceptions > 0 {
+                            listeApplis(Array(verrou.exceptions.applicationTokens), [], titre: "Restent ouvertes")
+                        }
+                        Text("Pendant tes moments, TOUTES tes applis se mettent en pause, sauf Holy Fire, les appels d'urgence et celles choisies ci-dessus. Pour ne bloquer qu'une appli, choisis « Seulement certaines ».")
                             .font(Style.texte(12, .medium)).foregroundStyle(Style.gris)
                     } else {
                         Button { choixApplis = true } label: {
@@ -178,7 +199,14 @@ struct MomentsVue: View {
                             .foregroundStyle(Style.encre)
                             .frame(minHeight: 44)
                         }
-                        Text("Téléphone, Messages et les appels d'urgence restent toujours ouverts si tu ne les choisis pas.")
+                        if verrou.nombreChoisis > 0 {
+                            listeApplis(Array(verrou.selection.applicationTokens), Array(verrou.selection.categoryTokens), titre: "En pause pendant tes moments")
+                        }
+                        if !verrou.selection.categoryTokens.isEmpty {
+                            Text("Tu as coché une catégorie entière : toutes ses applis seront en pause. Pour une seule appli, ouvre la catégorie et coche seulement l'appli.")
+                                .font(Style.texte(12, .bold)).foregroundStyle(Style.rouge)
+                        }
+                        Text("Seules les applis listées ici sont mises en pause. Les autres restent ouvertes.")
                             .font(Style.texte(12, .medium)).foregroundStyle(Style.gris)
                     }
                 }
