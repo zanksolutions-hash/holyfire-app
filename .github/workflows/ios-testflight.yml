@@ -50,6 +50,11 @@ jobs:
           echo "Spécification : $SPEC"
           xcodegen generate --spec "$SPEC"
 
+      - name: Ménage des anciens certificats de développement
+        run: |
+          python3 -m pip install --quiet --break-system-packages "pyjwt[crypto]" || python3 -m pip install --quiet "pyjwt[crypto]"
+          python3 scripts/certificats.py "$RUNNER_TEMP/asc/AuthKey_$KID.p8" "$KID" "$ISS"
+
       - name: Archive signée
         run: |
           VERSION=$(tr -d '[:space:]' < VERSION)
