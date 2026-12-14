@@ -4,6 +4,12 @@ import DeviceActivity
 import Foundation
 
 class MoniteurExtension: DeviceActivityMonitor {
+    /// Un joker de 15 minutes est en cours : le voile reviendra à sa fin.
+    private var jokerEnCours: Bool {
+        guard let j = Partage.defaults.object(forKey: Partage.cleJokerJusqua) as? Date else { return false }
+        return j > Date()
+    }
+
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
         let nom = activity.rawValue
@@ -22,7 +28,22 @@ class MoniteurExtension: DeviceActivityMonitor {
         let jour = Calendar.current.component(.weekday, from: Date())
         guard m.jours.contains(jour) else { return }
 
+        // Un moment pas encore fait (par exemple le réveil quand le matin commence) :
+        // le voile reste, et le temps déjà passé avec Dieu n'est pas remis à zéro.
+        if d.bool(forKey: Partage.cleVerrouActif) {
+            if !jokerEnCours { Bouclier.poser() }
+            return
+        }
+
         Partage.ouvrirMoment(id)
+        Bouclier.poser()
+    }
+
+    /// Fin de la fenêtre de 30 minutes : si le moment n'est pas fait, le voile est reposé par sécurité.
+    override func intervalDidEnd(for activity: DeviceActivityName) {
+        super.intervalDidEnd(for: activity)
+        guard activity.rawValue.hasPrefix(Partage.prefixeMoment),
+              Partage.defaults.bool(forKey: Partage.cleVerrouActif), !jokerEnCours else { return }
         Bouclier.poser()
     }
 }

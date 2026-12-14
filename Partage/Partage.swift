@@ -72,9 +72,9 @@ struct Moment: Codable, Identifiable, Equatable {
     var estReveil: Bool { id == Moment.idReveil }
 
     static let idReveil = "reveil"
-    /// Éteint au départ : posé à 3 h, pendant le sommeil, pour que le premier regard du matin soit pour Dieu.
+    /// Allumé au départ : posé à 3 h, pendant le sommeil, pour que le premier regard du matin soit pour Dieu.
     static let reveilParDefaut = Moment(id: idReveil, nom: "Réveil", heure: 3, minute: 0, jours: [1, 2, 3, 4, 5, 6, 7],
-                                        priereMin: 5, lectureMin: 5, actif: false)
+                                        priereMin: 5, lectureMin: 5, actif: true)
 
     static let parDefaut: [Moment] = [
         Moment(id: "matin", nom: "Matin", heure: 6, minute: 30, jours: [1, 2, 3, 4, 5, 6, 7], priereMin: 10, lectureMin: 5, actif: true),

@@ -1,4 +1,5 @@
 import SwiftUI
+import FamilyControls
 
 /// Premier lancement en 3 écrans : le lieu secret, son moment, son premier plan. Puis les autorisations.
 struct BienvenueVue: View {
@@ -10,6 +11,7 @@ struct BienvenueVue: View {
     @State private var duree = 10
     @State private var planId = PlanLecture.parDefaut
     @State private var enCours = false
+    @State private var choixApplis = false
 
     private let plansProposes = ["psaumes-soif", "marc", "confiance"]
 
@@ -47,6 +49,9 @@ struct BienvenueVue: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Style.nuit.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        // Sans applis choisies, le verrou du réveil ne mettrait rien en pause.
+        .familyActivityPicker(isPresented: $choixApplis, selection: $verrou.selection)
+        .onChange(of: choixApplis) { ouvert in if !ouvert { termine() } }
     }
 
     private var transition: AnyTransition {
@@ -180,7 +185,7 @@ struct BienvenueVue: View {
             await verrou.demander()
             await Rappels.demander()
             Haptique.fete()
-            termine()
+            if verrou.autorise && verrou.nombreChoisis == 0 { choixApplis = true } else { termine() }
         }
     }
 }

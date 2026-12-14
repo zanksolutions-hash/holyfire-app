@@ -105,6 +105,18 @@ struct MomentsVue: View {
             Text("Ton premier regard sur le téléphone est pour Dieu. Les applis se mettent en pause à \(r.heureTexte), pendant ton sommeil, et restent en pause jusqu'à la fin de ton temps du matin.")
                 .font(Style.texte(13, .medium)).foregroundStyle(Color.white.opacity(0.7))
                 .fixedSize(horizontal: false, vertical: true)
+            if r.actif && verrouDisponible && (!verrou.autorise || verrou.nombreChoisis == 0) {
+                Button {
+                    if verrou.autorise { choixApplis = true }
+                    else { Task { await verrou.demander(); verrou.planifier(etat.tousLesMoments) } }
+                } label: {
+                    Text(verrou.autorise ? "Aucune appli choisie : rien ne sera mis en pause. Choisir les applis"
+                                         : "Temps d'écran n'est pas autorisé : rien ne sera mis en pause. Autoriser")
+                        .font(Style.texte(13, .heavy)).foregroundStyle(Style.orange)
+                        .multilineTextAlignment(.leading)
+                        .frame(minHeight: 44)
+                }
+            }
             Button { edition = r } label: {
                 Text("Régler l'heure et la durée").font(Style.texte(14, .heavy)).foregroundStyle(Style.ambre)
                     .frame(minHeight: 44)
