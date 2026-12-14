@@ -7,16 +7,34 @@ struct FlammeEcran: View {
     @State private var examen = false
     @State private var binome = false
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Premier écran : la flamme seule, son XP et sa progression.
-                GeometryReader { g in
-                    pagFlamme(g.size.height)
-                }
-                .containerRelativeFrame(.vertical)
+    @State private var plus = false
 
-                VStack(alignment: .leading, spacing: 14) {
+    var body: some View {
+        // Rien que la flamme : appui long ou glisser vers le haut pour le reste.
+        GeometryReader { g in
+            pagFlamme(g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
+        }
+        .ignoresSafeArea()
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: 0.45) {
+            Haptique.leger()
+            plus = true
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { v in
+            if v.translation.height < -60 { plus = true }
+        })
+        .sheet(isPresented: $plus) { details.environmentObject(etat) }
+    }
+
+    /// Missions, joker, choix de la flamme, binôme et badges.
+    private var details: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Ma flamme").font(Style.titre(26)).foregroundStyle(Style.encre)
+                    Spacer()
+                    BoutonRetour(icone: "xmark") { plus = false }
+                }
                 HStack {
                     Text("Alimente ta flamme").font(Style.titre(17))
                     Spacer()
@@ -44,10 +62,11 @@ struct FlammeEcran: View {
                     badge("100", "100 jours", etat.d.meilleureSerie >= 100)
                 }
             }
-                .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 130)
-            }
+            .padding(20)
         }
-        .ignoresSafeArea(edges: .top)
+        .background(Style.creme.ignoresSafeArea())
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
         .sheet(isPresented: $examen) { ExamenVue().environmentObject(etat) }
         .sheet(isPresented: $binome) { BinomeVue().environmentObject(etat) }
     }
@@ -75,7 +94,7 @@ struct FlammeEcran: View {
     /// La flamme dans son monde, en plein écran.
     private func pagFlamme(_ hauteur: CGFloat) -> some View {
         ZStack {
-            MondeFlamme(hauteur: hauteur, arrondi: 0)
+            MondeFlamme(hauteur: hauteur, arrondi: 0, sol: 0.56)
             VStack(spacing: 0) {
                 HStack {
                     BoutonRetour { onglet = .accueil }
@@ -110,11 +129,16 @@ struct FlammeEcran: View {
                 .padding(18)
                 .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Style.nuit.opacity(0.55)))
                 .padding(.horizontal, 20)
-                Image(systemName: "chevron.compact.up").font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .padding(.top, 10)
-                    .accessibilityLabel("Glisse vers le haut pour les missions et les badges")
-                    .padding(.bottom, 104)
+                VStack(spacing: 2) {
+                    Image(systemName: "chevron.compact.up").font(.system(size: 24, weight: .bold))
+                    Text("Appui long pour tes missions et badges").font(Style.texte(12, .bold))
+                }
+                .foregroundStyle(.white.opacity(0.7))
+                .padding(.top, 10)
+                .padding(.bottom, 112)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { plus = true }
             }
         }
     }
@@ -132,8 +156,8 @@ struct FlammeEcran: View {
             Spacer()
             Button {
                 switch m {
-                case .lecture: onglet = .bible
-                case .priere: onglet = .priere
+                case .lecture: plus = false; onglet = .bible
+                case .priere: plus = false; onglet = .priere
                 case .examen: examen = true
                 }
             } label: {

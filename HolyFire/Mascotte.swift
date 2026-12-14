@@ -58,7 +58,7 @@ private struct Palier {
     ]
 
     /// Silhouette à pointes (1, 3 ou 5), base ronde en (0, 0), y vers le bas.
-    func forme(t: Double, k: CGFloat = 1, agit: CGFloat = 1, ph: Double = 0,
+    func forme(t: Double, k: CGFloat = 1, agit: CGFloat = 1.7, ph: Double = 0,
                dw: CGFloat = 1, dh: CGFloat = 1, dwob: CGFloat = 1, dv: Double = 1) -> Path {
         let W = w * dw * k, H = h * dh * k, R = W / 2
         let wb = wob * dwob, vv = v * dv
@@ -135,10 +135,12 @@ struct MascotteVue: View {
         let R = p.w / 2
         let marge: CGFloat = 16
         let s = min(taille.width / (p.w + 2 * marge), taille.height / (p.h + R * 0.95 + 2 * marge))
-        let respire = CGFloat(sin(t * 2.2)) * 3
+        let respire = CGFloat(sin(t * 2.2)) * 4
         g.translateBy(x: taille.width / 2, y: taille.height - (R * 0.95 + marge) * s)
         g.scaleBy(x: s, y: s)
         g.translateBy(x: 0, y: respire)
+        // Léger balancement autour de la base, pour que la flamme vive même au repos.
+        g.rotate(by: .degrees(sin(t * 1.3) * 2.5))
 
         // Aura floue dès le Brasier.
         if p.aura > 0 {

@@ -5,6 +5,8 @@ struct MondeFlamme: View {
     @EnvironmentObject var etat: Etat
     var hauteur: CGFloat = 440
     var arrondi: CGFloat = 32
+    /// Hauteur du sol, en part de la hauteur.
+    var sol: CGFloat = 0.74
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { ctx in
@@ -13,7 +15,7 @@ struct MondeFlamme: View {
             let rang = etat.niveau.rang
             GeometryReader { g in
                 let w = g.size.width
-                let sol = hauteur * 0.74
+                let sol = hauteur * self.sol
                 ZStack(alignment: .topLeading) {
                     ciel(h)
                     if nuit { Etoiles().frame(height: sol) }
