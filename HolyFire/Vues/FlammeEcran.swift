@@ -44,7 +44,6 @@ struct FlammeEcran: View {
                     badge("100", "100 jours", etat.d.meilleureSerie >= 100)
                 }
             }
-                }
                 .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 130)
             }
         }
