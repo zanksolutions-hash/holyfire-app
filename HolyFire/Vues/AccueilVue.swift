@@ -4,6 +4,7 @@ struct AccueilVue: View {
     @Binding var onglet: Onglet
     @EnvironmentObject var etat: Etat
     @State private var feuille: Feuille?
+    @State private var urgence = false
 
     enum Feuille: String, Identifiable {
         case journal, verset, recap, binome
@@ -17,6 +18,8 @@ struct AccueilVue: View {
                     Text(Jour.dateLongue).font(Style.texte(13, .bold)).foregroundStyle(Style.gris)
                     Text(salutation).font(Style.titre(30)).foregroundStyle(Style.encre)
                 }
+
+                if etat.verrouAffiche { momentEnCours }
 
                 heros
 
@@ -113,6 +116,69 @@ struct AccueilVue: View {
     private var salutation: String {
         let h = Calendar.current.component(.hour, from: Date())
         return h < 18 ? "Bonjour" : "Bonsoir"
+    }
+
+    /// Pendant un moment : où en est le temps avec Dieu, et par quoi commencer.
+    private var momentEnCours: some View {
+        let m = etat.momentEnCours
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.12), lineWidth: 6)
+                    Circle().trim(from: 0, to: etat.avancementMoment)
+                        .stroke(Style.feuOblique, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.easeOut(duration: 0.6), value: etat.avancementMoment)
+                    FlammeVue(largeur: 30, rang: etat.niveau.rang)
+                }
+                .frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(m.map { "Moment du \($0.nom.lowercased())" } ?? "Moment avec Dieu")
+                        .font(Style.texte(13, .bold)).foregroundStyle(Color.white.opacity(0.65))
+                    Text("Tes applis dorment encore").font(Style.titre(20))
+                    Text("Encore \(minutesRestantes) avec Dieu.")
+                        .font(Style.texte(14, .medium)).foregroundStyle(Color.white.opacity(0.75))
+                }
+            }
+            HStack(spacing: 10) {
+                if let m, m.priereMin > 0 {
+                    actionMoment("Prier", "heart.fill", m.priereMin * 60 - etat.secondesPriere, feu: true) { onglet = .priere }
+                }
+                if let m, m.lectureMin > 0 {
+                    actionMoment("Lire", "book.fill", m.lectureMin * 60 - etat.secondesLecture, feu: m.priereMin == 0) { onglet = .bible }
+                }
+            }
+            Button("Besoin du téléphone ?") { urgence = true }
+                .font(Style.texte(13, .heavy)).foregroundStyle(Style.ambre)
+                .frame(minHeight: 36)
+        }
+        .foregroundStyle(.white)
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Style.nuit))
+        .sheet(isPresented: $urgence) { UrgenceVue() }
+    }
+
+    private var minutesRestantes: String {
+        let m = Int((Double(etat.resteSecondes) / 60).rounded(.up))
+        return m <= 1 ? "1 minute" : "\(m) minutes"
+    }
+
+    private func actionMoment(_ titre: String, _ icone: String, _ reste: Int, feu: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icone).font(.system(size: 15, weight: .bold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(titre).font(Style.texte(15, .heavy))
+                    Text(reste <= 0 ? "fait" : "\(Int((Double(reste) / 60).rounded(.up))) min")
+                        .font(Style.texte(12, .bold)).opacity(0.75)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(feu ? Color(hex: 0x1C1208) : Color.white)
+            .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 54)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(feu ? AnyShapeStyle(Style.feuOblique) : AnyShapeStyle(Color.white.opacity(0.1))))
+        }
     }
 
     private var heros: some View {

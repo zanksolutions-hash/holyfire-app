@@ -10,6 +10,7 @@ struct RacineVue: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("bienvenueVue") private var bienvenueVue = false
     @State private var onglet: Onglet = .accueil
+    @State private var demarrage = true
     private let horloge = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -21,8 +22,6 @@ struct RacineVue: View {
                         verrou.planifier(etat.tousLesMoments)
                         planifierRappels()
                     }
-                } else if etat.verrouAffiche {
-                    VerrouVue()
                 } else {
                     ZStack(alignment: .bottom) {
                         Group {
@@ -39,6 +38,11 @@ struct RacineVue: View {
                     }
                     .background(FondDuJour())
                 }
+            }
+            if demarrage {
+                DemarrageVue { withAnimation(.easeOut(duration: 0.45)) { demarrage = false } }
+                    .transition(.opacity)
+                    .zIndex(4)
             }
             if etat.libere {
                 LibereVue().transition(.opacity).zIndex(2)
@@ -57,6 +61,7 @@ struct RacineVue: View {
         .onChange(of: phase) { p in
             if p == .active {
                 etat.rafraichir()
+                if etat.verrouAffiche { onglet = .accueil }
                 verrou.rafraichirAutorisation()
                 planifierRappels()
                 Task {
