@@ -10,6 +10,9 @@ enum Partage {
     static var defaults: UserDefaults { UserDefaults(suiteName: groupe) ?? .standard }
 
     static let cleSelection = "selection"
+    /// « toutes » : toutes les applis sauf les exceptions ; « choix » (défaut) : seulement les applis choisies.
+    static let cleMode = "modeBlocage"
+    static let cleExceptions = "exceptions"
     static let cleMoments = "moments"
     static let cleReveil = "reveil"
     static let cleVerrouActif = "verrouActif"
@@ -94,9 +97,29 @@ enum Bouclier {
         return try? JSONDecoder().decode(FamilyActivitySelection.self, from: d)
     }
 
+    static var toutes: Bool { Partage.defaults.string(forKey: Partage.cleMode) == "toutes" }
+
+    /// Applis toujours permises quand tout est bloqué.
+    static func exceptions() -> FamilyActivitySelection? {
+        guard let d = Partage.defaults.data(forKey: Partage.cleExceptions) else { return nil }
+        return try? JSONDecoder().decode(FamilyActivitySelection.self, from: d)
+    }
+
+    /// Les applis précises mises en pause (vide quand tout est bloqué).
+    static func applisBloquees() -> Set<ApplicationToken> {
+        toutes ? [] : (selection()?.applicationTokens ?? [])
+    }
+
     static func poser() {
-        guard let s = selection() else { return }
         let store = ManagedSettingsStore(named: .holyfire)
+        if toutes {
+            // Holy Fire elle-même n'est jamais bloquée par son propre voile.
+            store.shield.applications = nil
+            store.shield.applicationCategories = .all(except: exceptions()?.applicationTokens ?? [])
+            store.shield.webDomains = nil
+            return
+        }
+        guard let s = selection() else { return }
         store.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
         store.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
         store.shield.webDomains = s.webDomainTokens.isEmpty ? nil : s.webDomainTokens

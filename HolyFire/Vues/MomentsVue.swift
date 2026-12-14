@@ -8,6 +8,7 @@ struct MomentsVue: View {
     @EnvironmentObject var verrou: Verrou
     @State private var edition: Moment?
     @State private var choixApplis = false
+    @State private var choixExceptions = false
     @AppStorage(StyleFlamme.cle) private var styleFlamme = StyleFlamme.meche.rawValue
 
     var body: some View {
@@ -55,6 +56,7 @@ struct MomentsVue: View {
             }
         }
         .familyActivityPicker(isPresented: $choixApplis, selection: $verrou.selection)
+        .background(Color.clear.familyActivityPicker(isPresented: $choixExceptions, selection: $verrou.exceptions))
     }
 
     private func carte(_ m: Moment, index: Int) -> some View {
@@ -108,7 +110,7 @@ struct MomentsVue: View {
             Text("Ton premier regard sur le téléphone est pour Dieu. Les applis se mettent en pause à \(r.heureTexte), pendant ton sommeil, et restent en pause jusqu'à la fin de ton temps du matin.")
                 .font(Style.texte(13, .medium)).foregroundStyle(Color.white.opacity(0.7))
                 .fixedSize(horizontal: false, vertical: true)
-            if r.actif && verrouDisponible && (!verrou.autorise || verrou.nombreChoisis == 0) {
+            if r.actif && verrouDisponible && (!verrou.autorise || !verrou.pret) {
                 Button {
                     if verrou.autorise { choixApplis = true }
                     else { Task { await verrou.demander(); verrou.planifier(etat.tousLesMoments) } }
@@ -180,18 +182,38 @@ struct MomentsVue: View {
                         .font(Style.texte(13, .medium)).foregroundStyle(Style.gris)
                     BoutonFeu(titre: "Autoriser Temps d'écran") { Task { await verrou.demander(); verrou.planifier(etat.tousLesMoments) } }
                 } else {
-                    Button { choixApplis = true } label: {
-                        HStack {
-                            Text("Applis à mettre en pause").font(Style.texte(15, .bold))
-                            Spacer()
-                            Text(verrou.nombreChoisis == 0 ? "Choisir" : "\(verrou.nombreChoisis) choisies")
-                                .font(Style.texte(13, .heavy)).foregroundStyle(Style.rouge)
-                        }
-                        .foregroundStyle(Style.encre)
-                        .frame(minHeight: 44)
+                    Picker("Ce que Holy Fire bloque", selection: $verrou.toutes) {
+                        Text("Toutes les applis").tag(true)
+                        Text("Applis choisies").tag(false)
                     }
-                    Text("Téléphone, Messages et les appels d'urgence restent toujours ouverts si tu ne les choisis pas.")
-                        .font(Style.texte(12, .medium)).foregroundStyle(Style.gris)
+                    .pickerStyle(.segmented)
+                    if verrou.toutes {
+                        Button { choixExceptions = true } label: {
+                            HStack {
+                                Text("Applis toujours permises").font(Style.texte(15, .bold))
+                                Spacer()
+                                Text(verrou.nombreExceptions == 0 ? "Aucune" : "\(verrou.nombreExceptions)")
+                                    .font(Style.texte(13, .heavy)).foregroundStyle(Style.rouge)
+                            }
+                            .foregroundStyle(Style.encre)
+                            .frame(minHeight: 44)
+                        }
+                        Text("Tout se met en pause sauf Holy Fire, les appels d'urgence et les applis permises (par exemple Plans ou l'appli de ta banque). Téléphone reste ouvert.")
+                            .font(Style.texte(12, .medium)).foregroundStyle(Style.gris)
+                    } else {
+                        Button { choixApplis = true } label: {
+                            HStack {
+                                Text("Applis à mettre en pause").font(Style.texte(15, .bold))
+                                Spacer()
+                                Text(verrou.nombreChoisis == 0 ? "Choisir" : "\(verrou.nombreChoisis) choisies")
+                                    .font(Style.texte(13, .heavy)).foregroundStyle(Style.rouge)
+                            }
+                            .foregroundStyle(Style.encre)
+                            .frame(minHeight: 44)
+                        }
+                        Text("Téléphone, Messages et les appels d'urgence restent toujours ouverts si tu ne les choisis pas.")
+                            .font(Style.texte(12, .medium)).foregroundStyle(Style.gris)
+                    }
                 }
                 if let e = verrou.erreur {
                     Text(e).font(Style.texte(12, .bold)).foregroundStyle(Style.rouge)

@@ -21,12 +21,40 @@ final class Verrou: ObservableObject {
         }
     }
 
+    @Published var toutes = Bouclier.toutes {
+        didSet {
+            Partage.defaults.set(toutes ? "toutes" : "choix", forKey: Partage.cleMode)
+            reposerSiActif()
+        }
+    }
+    @Published var exceptions = FamilyActivitySelection() {
+        didSet {
+            if let data = try? JSONEncoder().encode(exceptions) {
+                Partage.defaults.set(data, forKey: Partage.cleExceptions)
+            }
+            reposerSiActif()
+        }
+    }
+
+    /// Un moment en cours suit tout de suite le nouveau réglage.
+    private func reposerSiActif() {
+        let d = Partage.defaults
+        guard d.bool(forKey: Partage.cleVerrouActif) else { return }
+        if let j = d.object(forKey: Partage.cleJokerJusqua) as? Date, j > Date() { return }
+        Bouclier.lever()
+        Bouclier.poser()
+    }
+
     init() {
+        if let e = Bouclier.exceptions() { exceptions = e }
         if let s = Bouclier.selection() { selection = s }
         rafraichirAutorisation()
     }
 
     var nombreChoisis: Int { selection.applicationTokens.count + selection.categoryTokens.count }
+    var nombreExceptions: Int { exceptions.applicationTokens.count }
+    /// Le verrou a quelque chose à mettre en pause.
+    var pret: Bool { toutes || nombreChoisis > 0 }
 
     func rafraichirAutorisation() {
         autorise = verrouDisponible && AuthorizationCenter.shared.authorizationStatus == .approved

@@ -314,7 +314,7 @@ struct RecapVue: View {
 struct LibereVue: View {
     @EnvironmentObject var etat: Etat
     @State private var allumes = 0
-    private let applis: [ApplicationToken] = Array((Bouclier.selection()?.applicationTokens ?? []).prefix(12))
+    private let applis: [ApplicationToken] = Array(Bouclier.applisBloquees().prefix(12))
     private let symboles = ["message.fill", "camera.fill", "music.note", "play.rectangle.fill", "envelope.fill", "cart.fill",
                             "gamecontroller.fill", "globe", "photo.fill", "bubble.left.and.bubble.right.fill", "newspaper.fill", "map.fill"]
     private var nombre: Int { applis.isEmpty ? symboles.count : applis.count }

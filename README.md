@@ -1,6 +1,6 @@
 # Holy Fire – appli iPhone
 
-Temps avec Dieu : aux moments choisis, les applis se mettent en pause jusqu'à la fin du temps de prière ou de lecture. Une flamme grandit avec la régularité. Option « Dès le réveil » (écran Moments) : le verrou est posé pendant la nuit (3:00 par défaut, allumé dès l'installation) et attend le premier regard du matin. Les applis à mettre en pause sont demandées à la fin de l'accueil.
+Temps avec Dieu : aux moments choisis, les applis se mettent en pause jusqu'à la fin du temps de prière ou de lecture. Une flamme grandit avec la régularité. Verrou réglable dans Moments : toutes les applis (sauf Holy Fire et les applis permises) ou seulement les applis choisies. Option « Dès le réveil » (écran Moments) : le verrou est posé pendant la nuit (3:00 par défaut, allumé dès l'installation) et attend le premier regard du matin. Les applis à mettre en pause sont demandées à la fin de l'accueil.
 
 SwiftUI natif (iOS 17 et plus). Tout reste sur le téléphone, sauf le binôme (prénom, série, niveau et missions du jour, sur le Worker `holyfire-binome`). Compilé sur un Mac de GitHub (le PC est sous Windows).
 

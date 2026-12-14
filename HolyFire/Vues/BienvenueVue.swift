@@ -185,7 +185,7 @@ struct BienvenueVue: View {
             await verrou.demander()
             await Rappels.demander()
             Haptique.fete()
-            if verrou.autorise && verrou.nombreChoisis == 0 { choixApplis = true } else { termine() }
+            if verrou.autorise && !verrou.pret { choixApplis = true } else { termine() }
         }
     }
 }
