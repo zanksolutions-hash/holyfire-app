@@ -12,6 +12,9 @@ enum Partage {
     static let cleSelection = "selection"
     /// « toutes » : toutes les applis sauf les exceptions ; « choix » (défaut) : seulement les applis choisies.
     static let cleMode = "modeBlocage"
+    /// Heure de fin du dernier moment fait ; un moment qui commence moins de 3 h après ne bloque pas.
+    static let cleDernierMomentFini = "dernierMomentFini"
+    static let dispense: TimeInterval = 3 * 3600
     static let cleExceptions = "exceptions"
     static let cleMoments = "moments"
     static let cleReveil = "reveil"

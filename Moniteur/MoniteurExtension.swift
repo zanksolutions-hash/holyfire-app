@@ -35,6 +35,10 @@ class MoniteurExtension: DeviceActivityMonitor {
             return
         }
 
+        // Un moment tout juste terminé (par exemple le réveil fait à 6 h) dispense du suivant (le matin à 6 h 30).
+        if let fini = d.object(forKey: Partage.cleDernierMomentFini) as? Date,
+           Date().timeIntervalSince(fini) < Partage.dispense { return }
+
         Partage.ouvrirMoment(id)
         Bouclier.poser()
     }

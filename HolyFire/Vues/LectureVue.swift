@@ -60,6 +60,8 @@ struct LectureVue: View {
 
             avancement
 
+            BandeauMoment(ici: .bible)
+
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {

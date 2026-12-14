@@ -217,3 +217,57 @@ struct ChoixFlamme: View {
         }
     }
 }
+
+/// Rappel du moment en cours dans la Bible et la prière : ce qui reste à faire pour libérer les applis.
+struct BandeauMoment: View {
+    @EnvironmentObject var etat: Etat
+    /// L'écran où l'on se trouve : la lecture ou la prière.
+    let ici: Onglet
+    var sombre = false
+
+    var body: some View {
+        if let m = etat.momentEnCours, etat.verrouAffiche {
+            let restePriere = max(0, m.priereMin * 60 - etat.secondesPriere)
+            let resteLecture = max(0, m.lectureMin * 60 - etat.secondesLecture)
+            let resteIci = ici == .priere ? restePriere : resteLecture
+            let resteAilleurs = ici == .priere ? resteLecture : restePriere
+            HStack(spacing: 10) {
+                Image(systemName: "lock.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Style.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(resteIci > 0 ? "Applis en pause" : "Ici, c'est fait").font(Style.texte(13, .heavy))
+                    Text(detail(m, restePriere, resteLecture))
+                        .font(Style.texte(12, .semibold)).opacity(0.7)
+                }
+                Spacer(minLength: 0)
+                if resteIci == 0, resteAilleurs > 0 {
+                    Button {
+                        Haptique.leger()
+                        Navigation.shared.demande = ici == .priere ? .bible : .priere
+                    } label: {
+                        Text(ici == .priere ? "Lire" : "Prier").font(Style.texte(13, .heavy))
+                            .foregroundStyle(Color(hex: 0x1C1208))
+                            .padding(.horizontal, 14).frame(height: 36)
+                            .background(Capsule().fill(Style.feu))
+                    }
+                }
+            }
+            .foregroundStyle(sombre ? Color.white : Style.encre)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(sombre ? Color.white.opacity(0.07) : Style.peche.opacity(0.6)))
+        }
+    }
+
+    private func detail(_ m: Moment, _ p: Int, _ l: Int) -> String {
+        var parts: [String] = []
+        if m.priereMin > 0 { parts.append(p == 0 ? "prière faite" : "prière : encore \(minutes(p))") }
+        if m.lectureMin > 0 { parts.append(l == 0 ? "lecture faite" : "lecture : encore \(minutes(l))") }
+        let deux = m.priereMin > 0 && m.lectureMin > 0
+        return parts.joined(separator: " · ") + (deux ? ". Il faut les deux pour libérer tes applis." : ".")
+    }
+
+    private func minutes(_ s: Int) -> String {
+        let m = Int((Double(s) / 60).rounded(.up))
+        return m <= 1 ? "1 min" : "\(m) min"
+    }
+}

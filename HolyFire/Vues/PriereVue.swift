@@ -63,6 +63,8 @@ struct PriereVue: View {
                 .accessibilityLabel("Mes sujets de prière")
             }
 
+            BandeauMoment(ici: .priere, sombre: true)
+
             ZStack {
                 Circle().fill(RadialGradient(colors: [Style.orange.opacity(0.5), .clear], center: .center, startRadius: 0, endRadius: 95))
                     .frame(width: 190, height: 190)

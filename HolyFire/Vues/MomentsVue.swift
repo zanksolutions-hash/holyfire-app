@@ -27,7 +27,7 @@ struct MomentsVue: View {
                     }
                     .accessibilityLabel("Ajouter un moment")
                 }
-                Text("À l'heure prévue, les applis choisies se mettent en pause jusqu'à la fin de ton temps avec Dieu.")
+                Text("À l'heure prévue, tes applis se mettent en pause. Elles se libèrent quand tu as fait la prière et la lecture prévues, dans l'onglet Prière et dans la Bible.")
                     .font(Style.texte(14, .medium)).foregroundStyle(Style.gris)
 
                 flammeCarte
@@ -107,7 +107,7 @@ struct MomentsVue: View {
                 Toggle("", isOn: $etat.reveil.actif).labelsHidden().tint(Style.orange)
                     .accessibilityLabel("Verrou dès le réveil")
             }
-            Text("Ton premier regard sur le téléphone est pour Dieu. Les applis se mettent en pause à \(r.heureTexte), pendant ton sommeil, et restent en pause jusqu'à la fin de ton temps du matin.")
+            Text("Ton premier regard sur le téléphone est pour Dieu. Les applis se mettent en pause à \(r.heureTexte), pendant ton sommeil, et se libèrent quand tu as fait \(resume(r)). Un moment qui commence moins de 3 h après (le matin, par exemple) ne bloque plus.")
                 .font(Style.texte(13, .medium)).foregroundStyle(Color.white.opacity(0.7))
                 .fixedSize(horizontal: false, vertical: true)
             if r.actif && verrouDisponible && (!verrou.autorise || !verrou.pret) {

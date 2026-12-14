@@ -345,6 +345,7 @@ final class Etat: ObservableObject {
     func finirMoment() {
         Bouclier.lever()
         Partage.defaults.set(false, forKey: Partage.cleVerrouActif)
+        Partage.defaults.set(Date(), forKey: Partage.cleDernierMomentFini)
         Partage.defaults.removeObject(forKey: Partage.cleJokerJusqua)
         DeviceActivityCenter().stopMonitoring([DeviceActivityName(rawValue: Partage.activiteJoker)])
         verrouActif = false
