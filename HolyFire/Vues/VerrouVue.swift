@@ -108,9 +108,11 @@ struct VerrouVue: View {
 struct UrgenceVue: View {
     @EnvironmentObject var etat: Etat
     @Environment(\.dismiss) private var fermer
+    /// Dixièmes de seconde tenus sur le bouton du joker.
     @State private var attente = 0
     @State private var enCours = false
-    private let horloge = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    private let duree = 100
+    private let horloge = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -134,18 +136,24 @@ struct UrgenceVue: View {
                 }
                 Text("Ton moment est repoussé, pas annulé. La flamme perd 10 XP.")
                     .font(Style.texte(13, .medium)).foregroundStyle(Color.white.opacity(0.7))
-                Button(action: lancer) {
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.1))
-                        GeometryReader { g in
-                            Capsule().fill(Style.feu).frame(width: g.size.width * CGFloat(attente) / 20)
-                        }
-                        Text(libelle).font(Style.texte(15, .heavy)).frame(maxWidth: .infinity)
+                // Il faut garder le doigt posé 10 secondes : relâcher annule.
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.1))
+                    GeometryReader { g in
+                        Capsule().fill(Style.feu).frame(width: g.size.width * CGFloat(attente) / CGFloat(duree))
                     }
-                    .frame(height: 54)
-                    .clipShape(Capsule())
+                    Text(libelle).font(Style.texte(15, .heavy)).frame(maxWidth: .infinity)
                 }
-                .disabled(etat.d.jokers == 0 && !enCours)
+                .frame(height: 54)
+                .clipShape(Capsule())
+                .contentShape(Capsule())
+                .opacity(etat.d.jokers == 0 ? 0.5 : 1)
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { _ in lancer() }
+                    .onEnded { _ in relacher() })
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Garde le doigt posé 10 secondes")
             }
             .foregroundStyle(.white)
             .padding(18)
@@ -160,7 +168,7 @@ struct UrgenceVue: View {
         .onReceive(horloge) { _ in
             guard enCours else { return }
             attente += 1
-            if attente >= 20 {
+            if attente >= duree {
                 enCours = false
                 etat.utiliserJoker()
                 fermer()
@@ -169,14 +177,21 @@ struct UrgenceVue: View {
     }
 
     private var libelle: String {
-        if enCours { return "Prends 20 secondes… \(20 - attente)" }
-        return etat.d.jokers == 0 ? "Plus de joker cette semaine" : "Utiliser un joker"
+        if enCours { return "Garde le doigt… \((duree - attente + 9) / 10) s" }
+        return etat.d.jokers == 0 ? "Plus de joker cette semaine" : "Maintiens 10 s pour un joker"
     }
 
     private func lancer() {
-        guard !enCours, etat.d.jokers > 0 else { return }
+        guard !enCours, attente == 0, etat.d.jokers > 0 else { return }
         attente = 0
         enCours = true
+        Haptique.leger()
+    }
+
+    private func relacher() {
+        guard enCours else { return }
+        enCours = false
+        withAnimation(.easeOut(duration: 0.25)) { attente = 0 }
     }
 
     private func ligne(_ sigle: String, _ titre: String, _ sous: String, _ fond: Color, _ texte: Color) -> some View {

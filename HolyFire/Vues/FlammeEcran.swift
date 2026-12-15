@@ -10,13 +10,13 @@ struct FlammeEcran: View {
     @State private var plus = false
 
     var body: some View {
-        // Rien que la flamme : appui long ou glisser vers le haut pour le reste.
+        // Rien que la flamme : un toucher ou glisser vers le haut pour le reste.
         GeometryReader { g in
             pagFlamme(g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
-        .onLongPressGesture(minimumDuration: 0.45) {
+        .onTapGesture {
             Haptique.leger()
             plus = true
         }
@@ -131,7 +131,7 @@ struct FlammeEcran: View {
                 .padding(.horizontal, 20)
                 VStack(spacing: 2) {
                     Image(systemName: "chevron.compact.up").font(.system(size: 24, weight: .bold))
-                    Text("Appui long pour tes missions et badges").font(Style.texte(12, .bold))
+                    Text("Touche pour tes missions et badges").font(Style.texte(12, .bold))
                 }
                 .foregroundStyle(.white.opacity(0.7))
                 .padding(.top, 10)
