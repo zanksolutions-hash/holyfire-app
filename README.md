@@ -10,7 +10,7 @@ SwiftUI natif (iOS 17 et plus). Tout reste sur le téléphone, sauf le binôme (
 |---|---|
 | `HolyFire/` | L'appli : accueil, verrou, prière guidée, lecture, moments, flamme (XP, niveaux, missions, badges), urgence et jokers |
 | `Commun/` | Code commun à l'appli et aux widgets (dessin de la flamme, instantané pour les widgets, Live Activity) |
-| `Widgets/` | Widgets « Ma flamme » et « Verset du jour » (écran d'accueil et verrouillé), minuteur de prière dans la Dynamic Island |
+| `Widgets/` | Widgets « Ma flamme », « Prochain moment » et « Verset du jour » (écran d'accueil et verrouillé), minuteur de prière dans la Dynamic Island |
 | `binome-worker/` | Serveur du binôme (Cloudflare Worker + KV) : https://holyfire-binome.zank-solutions.workers.dev |
 | `Partage/` | Code commun à l'appli et aux extensions (moments, voile Temps d'écran) |
 | `Moniteur/` | Extension DeviceActivity : pose le voile à l'heure de chaque moment, et après un joker |
@@ -49,6 +49,13 @@ La version affichée vient du fichier `VERSION` ; le numéro de build est celui 
 - Versions modernes (Segond 21, Semeur, NBS…) protégées : il faudrait une licence de l'éditeur.
 - 10 plans de lecture (Psaumes de la soif, Jean, Marc, Proverbes, Quand j'ai peur, Le pardon, Évangiles, Nouveau Testament, tous les Psaumes, Bible en un an) dans `Contenu.swift`.
 - iOS impose une plage d'au moins 15 minutes par moment programmé ; le voile reste posé jusqu'à la fin du temps avec Dieu, même après la plage.
+
+## 1.9.0
+
+- Questionnaire (premier lancement et onglet Moments) : moments, lever et coucher, durée, jours, mode de blocage, puis programme à ajuster avant de l'activer. Les moments ajoutés à la main ne sont pas touchés.
+- Essai d'une minute (moment « essai », jamais programmé ni enregistré, arrêtable), page « Pourquoi mes applis sont bloquées ? », barres de progression, minutes restantes sur le voile.
+- Mèche ouvre les yeux un peu plus à chaque niveau et sourit à chaque gain d'XP, affiché sur tous les onglets.
+- Widget « Prochain moment », bilan du dimanche (notification à 19 h, minutes par jour, comparaison, moment le mieux tenu).
 
 ## 1.3.0
 

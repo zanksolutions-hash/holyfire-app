@@ -29,6 +29,8 @@ enum Haptique {
 final class Navigation: ObservableObject {
     static let shared = Navigation()
     @Published var demande: Onglet?
+    /// La notification du dimanche demande l'ouverture du bilan.
+    @Published var bilan = false
 
     func ouvrir(_ o: Onglet) { demande = o }
 
@@ -39,6 +41,9 @@ final class Navigation: ObservableObject {
         case "lecture", "bible": ouvrir(.bible)
         case "flamme": ouvrir(.flamme)
         case "moments": ouvrir(.moments)
+        case "bilan":
+            bilan = true
+            ouvrir(.accueil)
         default: ouvrir(.accueil)
         }
     }
@@ -52,6 +57,26 @@ enum Rappels {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
     }
 
+    /// Le prochain dimanche à 19 h.
+    static var prochainBilan: Date {
+        Calendar.current.nextDate(after: Date(), matching: DateComponents(hour: 19, minute: 0, weekday: 1),
+                                  matchingPolicy: .nextTime) ?? Date().addingTimeInterval(7 * 86400)
+    }
+
+    /// Le bilan du dimanche, avec les chiffres connus à cet instant (remis à jour à chaque passage dans l'appli).
+    static func planifierBilan(minutes: Int, jours: Int) {
+        let contenu = UNMutableNotificationContent()
+        contenu.title = "Ta semaine avec Dieu"
+        contenu.body = minutes > 0
+            ? "\(minutes) minute\(minutes > 1 ? "s" : "") sur \(jours) jour\(jours > 1 ? "s" : ""). Touche pour voir ton bilan."
+            : "Une nouvelle semaine commence. Quelques minutes suffisent pour rallumer ta flamme."
+        contenu.sound = .default
+        contenu.userInfo = ["lien": "holyfire://bilan"]
+        let quand = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: prochainBilan)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(
+            identifier: "bilan", content: contenu, trigger: UNCalendarNotificationTrigger(dateMatching: quand, repeats: false)))
+    }
+
     static func planifier(_ moments: [Moment], faitAujourdhui: Bool) {
         let c = UNUserNotificationCenter.current()
         c.getPendingNotificationRequests { attente in
@@ -61,7 +86,7 @@ enum Rappels {
             for m in moments where m.actif && !m.estReveil && m.dureeTotale > 0 {
                 for j in m.jours {
                     let contenu = UNMutableNotificationContent()
-                    contenu.title = "Moment du \(m.nom.lowercased())"
+                    contenu.title = m.titre
                     contenu.body = "\(m.dureeTotale) minutes avec Dieu. Touche pour commencer ta prière."
                     contenu.sound = .default
                     contenu.categoryIdentifier = "moment"

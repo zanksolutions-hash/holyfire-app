@@ -6,6 +6,7 @@ import ActivityKit
 struct HolyFireWidgets: WidgetBundle {
     var body: some Widget {
         FlammeWidget()
+        MomentWidget()
         VersetWidget()
         ActiviteWidget()
     }

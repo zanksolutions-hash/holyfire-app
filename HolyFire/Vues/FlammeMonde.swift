@@ -34,13 +34,14 @@ struct MondeFlamme: View {
                                                   center: .center, startRadius: 0, endRadius: 150))
                         .frame(width: 300, height: 110).position(x: w / 2, y: sol + 8)
                     Braises(nombre: 6 + rang * 2).frame(width: 220, height: sol - 30).position(x: w / 2, y: (sol - 30) / 2 + 10)
-                    FlammeVue(largeur: 120 + CGFloat(rang) * 14, rang: rang, vigueur: etat.vigueur, interactive: true)
+                    FlammeVue(largeur: 120 + CGFloat(rang) * 14, rang: rang, vigueur: etat.vigueur, interactive: true,
+                              joyeuse: etat.gain != nil)
                         .frame(width: w, height: sol - 6, alignment: .bottom)
                     Foyer(rang: rang).frame(width: 150, height: 40).position(x: w / 2, y: sol + 4)
                     if let gain = etat.gain {
-                        Text(gain).font(Style.titre(22)).foregroundStyle(Style.ambre)
+                        Text(gain).font(Style.titre(36)).foregroundStyle(Style.ambre)
                             .shadow(color: .black.opacity(0.3), radius: 6)
-                            .position(x: w * 0.72, y: hauteur * 0.3)
+                            .position(x: w / 2, y: hauteur * 0.2)
                             .transition(.asymmetric(insertion: .scale.combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
                     }
                 }

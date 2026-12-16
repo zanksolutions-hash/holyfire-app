@@ -17,10 +17,11 @@ struct RacineVue: View {
         ZStack(alignment: .top) {
             Group {
                 if !bienvenueVue {
-                    BienvenueVue {
+                    BienvenueVue { essai in
                         bienvenueVue = true
                         verrou.planifier(etat.tousLesMoments)
                         planifierRappels()
+                        if essai { etat.essayerMaintenant(.essai) }
                     }
                 } else {
                     ZStack(alignment: .bottom) {
@@ -47,6 +48,12 @@ struct RacineVue: View {
             if etat.libere {
                 LibereVue().transition(.opacity).zIndex(2)
             }
+            if let gain = etat.gain, bienvenueVue, onglet != .flamme || etat.libere {
+                GainVue(texte: gain, rang: etat.niveau.rang)
+                    .padding(.top, 50)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(3)
+            }
             if let m = binome.message {
                 Bandeau(texte: m)
                     .padding(.top, 6)
@@ -56,6 +63,7 @@ struct RacineVue: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: etat.libere)
+        .animation(.spring(response: 0.45, dampingFraction: 0.65), value: etat.gain)
         .animation(.spring(response: 0.45, dampingFraction: 0.8), value: binome.message)
         .fullScreenCover(item: $etat.niveauAtteint) { n in PalierVue(niveau: n) }
         .onChange(of: phase) { p in
@@ -70,6 +78,7 @@ struct RacineVue: View {
                 }
             } else if p == .background {
                 FondBinome.planifier()
+                planifierRappels()
             }
         }
         .onChange(of: etat.moments) { _ in
@@ -102,6 +111,24 @@ struct RacineVue: View {
     private func planifierRappels() {
         guard bienvenueVue else { return }
         Rappels.planifier(etat.moments, faitAujourdhui: etat.missionsFaites > 0)
+        let b = etat.bilan(avant: Rappels.prochainBilan)
+        Rappels.planifierBilan(minutes: b.minutes, jours: b.jours)
+    }
+}
+
+/// Le gain d'XP, visible partout : la flamme sourit et les points montent.
+struct GainVue: View {
+    let texte: String
+    let rang: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            FlammeVue(largeur: 32, rang: rang, joyeuse: true)
+            Text(texte).font(Style.titre(24)).foregroundStyle(Style.ambre)
+        }
+        .padding(.leading, 12).padding(.trailing, 20).padding(.vertical, 6)
+        .background(Capsule().fill(Style.nuit).shadow(color: Style.encre.opacity(0.3), radius: 14, y: 8))
+        .allowsHitTesting(false)
     }
 }
 

@@ -7,6 +7,8 @@ struct FlammeVue: View {
     var rang: Int = 2
     var vigueur: Double = 1
     var interactive = false
+    /// Sourit, par exemple quand on gagne de l'XP.
+    var joyeuse = false
     @State private var vacille = false
     @State private var respire = false
     @State private var souffle = false
@@ -14,7 +16,7 @@ struct FlammeVue: View {
 
     var body: some View {
         if let st = StyleFlamme(rawValue: style), st != .classique {
-            MascotteVue(style: st, rang: rang, interactive: interactive)
+            MascotteVue(style: st, rang: rang, interactive: interactive, joyeuse: joyeuse)
                 .frame(width: largeur * 1.2, height: largeur * 4 / 3)
                 .saturation(0.35 + 0.65 * vigueur)
                 .opacity(0.55 + 0.45 * vigueur)

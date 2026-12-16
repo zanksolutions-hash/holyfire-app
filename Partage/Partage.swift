@@ -50,6 +50,25 @@ enum Partage {
     /// Les moments programmés et le réveil, pour le moniteur et le planning.
     static func tousLesMoments() -> [Moment] { moments() + [reveil()] }
 
+    static func momentEnCours() -> Moment? {
+        guard defaults.bool(forKey: cleVerrouActif), let id = defaults.string(forKey: cleMomentEnCours) else { return nil }
+        return id == Moment.idEssai ? .essai : tousLesMoments().first { $0.id == id }
+    }
+
+    /// Secondes arrondies à la minute du dessus.
+    static func minutes(_ s: Int) -> Int { max(0, (s + 59) / 60) }
+
+    /// « 2 min de prière et 5 min de lecture », ou nil s'il ne reste rien.
+    static func resteTexte() -> String? {
+        guard let m = momentEnCours() else { return nil }
+        let p = minutes(m.priereMin * 60 - defaults.integer(forKey: cleSecondesPriere))
+        let l = minutes(m.lectureMin * 60 - defaults.integer(forKey: cleSecondesLecture))
+        var parts: [String] = []
+        if p > 0 { parts.append("\(p) min de prière") }
+        if l > 0 { parts.append("\(l) min de lecture") }
+        return parts.isEmpty ? nil : parts.joined(separator: " et ")
+    }
+
     /// Ouvre un moment : verrou actif, compteurs remis à zéro.
     static func ouvrirMoment(_ id: String) {
         let d = defaults
@@ -78,6 +97,20 @@ struct Moment: Codable, Identifiable, Equatable {
     var estReveil: Bool { id == Moment.idReveil }
 
     static let idReveil = "reveil"
+    /// Essai d'une minute pour comprendre le blocage : jamais programmé, jamais enregistré.
+    static let idEssai = "essai"
+    static let essai = Moment(id: idEssai, nom: "Essai", heure: 0, minute: 0, jours: [], priereMin: 1, lectureMin: 0, actif: false)
+    var estEssai: Bool { id == Moment.idEssai }
+
+    /// Les moments que le questionnaire règle (le réveil est à part).
+    static let idsProgramme = ["matin", "midi", "travail", "soir"]
+
+    var titre: String {
+        if estEssai { return "Essai d'une minute" }
+        let n = nom.lowercased()
+        return ["réveil", "matin", "midi", "soir"].contains(n) ? "Moment du \(n)" : "Moment : \(nom)"
+    }
+
     /// Allumé au départ : posé à 3 h, pendant le sommeil, pour que le premier regard du matin soit pour Dieu.
     static let reveilParDefaut = Moment(id: idReveil, nom: "Réveil", heure: 3, minute: 0, jours: [1, 2, 3, 4, 5, 6, 7],
                                         priereMin: 5, lectureMin: 5, actif: true)

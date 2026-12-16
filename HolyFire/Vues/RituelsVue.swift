@@ -293,6 +293,53 @@ struct CarteRecap: View {
     }
 }
 
+/// Les minutes jour par jour, la comparaison avec la semaine passée et le moment le mieux tenu.
+struct BilanJours: View {
+    let recap: RecapSemaine
+
+    var body: some View {
+        let plus = max(1, recap.parJour.map(\.minutes).max() ?? 1)
+        Carte {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Minutes par jour").font(Style.texte(16, .heavy))
+                HStack(alignment: .bottom, spacing: 8) {
+                    ForEach(recap.parJour) { j in
+                        VStack(spacing: 5) {
+                            Text(j.minutes > 0 ? "\(j.minutes)" : "–").font(Style.texte(12, .heavy))
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(j.minutes > 0 ? Style.orange : Style.sable)
+                                .frame(height: max(5, 90 * CGFloat(j.minutes) / CGFloat(plus)))
+                            Text(j.lettre).font(Style.texte(12, .bold)).foregroundStyle(Style.gris)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(j.nom), \(j.minutes) minutes")
+                    }
+                }
+                .frame(height: 135, alignment: .bottom)
+                if let c = comparaison { Text(c).font(Style.texte(14, .heavy)).foregroundStyle(Style.rouge) }
+                if recap.appris > 0 {
+                    ligne("\(recap.appris) verset\(recap.appris > 1 ? "s" : "") appris par cœur.")
+                }
+                if let m = recap.meilleur { ligne("Ton moment le mieux tenu : \(m.lowercased()).") }
+                if let j = recap.difficile { ligne("Le jour manqué : \(j).") }
+            }
+            .foregroundStyle(Style.encre)
+        }
+    }
+
+    private func ligne(_ t: String) -> some View {
+        Text(t).font(Style.texte(14, .semibold)).foregroundStyle(Style.gris)
+    }
+
+    private var comparaison: String? {
+        guard recap.minutesAvant > 0 else { return nil }
+        let e = recap.minutes - recap.minutesAvant
+        if e == 0 { return "Autant que la semaine passée" }
+        return "\(abs(e)) min de \(e > 0 ? "plus" : "moins") que la semaine passée"
+    }
+}
+
 struct RecapVue: View {
     @EnvironmentObject var etat: Etat
     @Environment(\.dismiss) private var fermer
@@ -305,9 +352,14 @@ struct RecapVue: View {
                 Spacer()
                 BoutonRetour(icone: "xmark") { fermer() }
             }
-            CarteRecap(recap: etat.recapSemaine, rang: etat.niveau.rang)
-            Text(phrase).font(Style.texte(15, .medium)).foregroundStyle(Style.encre)
-            Spacer(minLength: 0)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    CarteRecap(recap: etat.recapSemaine, rang: etat.niveau.rang)
+                    BilanJours(recap: etat.recapSemaine)
+                    Text(phrase).font(Style.texte(15, .medium)).foregroundStyle(Style.encre)
+                }
+            }
+            .scrollIndicators(.hidden)
             if let image {
                 ShareLink(item: image, preview: SharePreview("Ma semaine avec Dieu", image: image)) {
                     Text("Partager ma semaine").font(Style.texte(16, .heavy)).foregroundStyle(Color(hex: 0x1C1208))
@@ -348,7 +400,7 @@ struct LibereVue: View {
             Spacer()
             FlammeVue(largeur: 80, rang: etat.niveau.rang)
             VStack(spacing: 6) {
-                Text("Ton téléphone se réveille").font(Style.titre(28))
+                Text("Tes applis sont libres").font(Style.titre(28))
                 Text("Merci pour ce temps avec Dieu · +10 XP").font(Style.texte(15, .medium)).foregroundStyle(Color.white.opacity(0.7))
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 14) {

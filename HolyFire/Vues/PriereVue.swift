@@ -23,7 +23,9 @@ struct PriereVue: View {
     @State private var journal = false
     private let horloge = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private var total: Int { max(60, (etat.momentEnCours?.priereMin ?? 10) * 60) }
+    /// Durée gardée une fois la prière finie : le moment se ferme, mais cette prière reste terminée.
+    @State private var fige: Int?
+    private var total: Int { fige ?? max(60, (etat.momentEnCours?.priereMin ?? 10) * 60) }
     private var etapeAuto: Int { min(4, secondes * 5 / total) }
     /// Part du temps de parole où la voix a été entendue (mode Hard).
     private var partVoix: Double { aParler == 0 ? 0 : Double(entendu) / Double(aParler) }
@@ -209,17 +211,21 @@ struct PriereVue: View {
     private func avancer(_ n: Int) {
         let pas = min(n, total - secondes)
         guard pas > 0 else { return }
+        let but = total
+        let essai = etat.momentEnCours?.estEssai == true
         secondes += pas
         nonCompte += pas
+        if secondes >= but { fige = but }
         etat.ajouterPriere(pas)
         if nonCompte >= 15 {
             vider()
             sauverReprise()
         }
-        if secondes >= total {
+        if secondes >= but {
             vider()
             ecoute.arreter()
-            etat.accomplir(.priere, multiplicateur: hardGagne ? 3 : 1)
+            // Une minute d'essai ne compte pas comme la prière du jour.
+            if !essai { etat.accomplir(.priere, multiplicateur: hardGagne ? 3 : 1) }
             Partage.defaults.removeObject(forKey: "priereJour")
             ActiviteEnCours.finir()
         }

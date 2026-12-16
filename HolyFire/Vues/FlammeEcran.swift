@@ -245,6 +245,19 @@ struct PalierVue: View {
     let niveau: Niveau
     @Environment(\.dismiss) private var fermer
     @State private var entree = false
+    @AppStorage(StyleFlamme.cle) private var style = StyleFlamme.meche.rawValue
+
+    /// Ce qui a changé sur le visage de Mèche.
+    private var eveil: String? {
+        guard style == StyleFlamme.meche.rawValue else { return nil }
+        switch niveau.rang {
+        case 1: return "Mèche entrouvre les yeux."
+        case 2: return "Ses yeux sont à demi ouverts."
+        case 3: return "Elle est bien éveillée."
+        case 4: return "Elle te regarde, les yeux grands ouverts."
+        default: return nil
+        }
+    }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -261,6 +274,9 @@ struct PalierVue: View {
             .clipped()
             Text("Niveau \(niveau.rang + 1)").font(Style.texte(15, .bold)).foregroundStyle(Color.white.opacity(0.65))
             Text(niveau.nom).font(Style.titre(44))
+            if let eveil {
+                Text(eveil).font(Style.texte(16, .heavy)).multilineTextAlignment(.center)
+            }
             if let s = niveau.suivant {
                 Text("Prochain palier : \(s.nom), à \(s.seuil) XP.")
                     .font(Style.texte(15, .medium)).foregroundStyle(Color.white.opacity(0.72))

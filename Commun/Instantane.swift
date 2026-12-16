@@ -7,6 +7,58 @@ struct VersetJour: Codable, Hashable {
     var texte: String
 }
 
+/// Un moment actif, réduit à ce que le widget affiche.
+struct MomentCourt: Codable, Equatable {
+    var nom: String
+    var heure: Int
+    var minute: Int
+    /// 1 = dimanche, comme Calendar.
+    var jours: [Int]
+    var priere: Int
+    var lecture: Int
+    var reveil: Bool
+
+    var heureTexte: String { "\(heure):" + String(format: "%02d", minute) }
+
+    var duree: String {
+        var parts: [String] = []
+        if priere > 0 { parts.append("\(priere) min de prière") }
+        if lecture > 0 { parts.append("\(lecture) min de lecture") }
+        return parts.joined(separator: ", ")
+    }
+
+    func prochaine(apres date: Date) -> Date? {
+        jours.compactMap {
+            Calendar.current.nextDate(after: date, matching: DateComponents(hour: heure, minute: minute, weekday: $0),
+                                      matchingPolicy: .nextTime)
+        }.min()
+    }
+
+    static func prochain(_ liste: [MomentCourt], apres date: Date) -> (MomentCourt, Date)? {
+        var mieux: (MomentCourt, Date)?
+        for m in liste {
+            guard let q = m.prochaine(apres: date) else { continue }
+            if let b = mieux, b.1 <= q { continue }
+            mieux = (m, q)
+        }
+        return mieux
+    }
+
+    /// « Midi, 12:30 », « Soir, demain 22:00 », « Réveil, au prochain lever ».
+    func quand(_ date: Date, depuis: Date) -> String {
+        if reveil { return "\(nom), au prochain lever" }
+        let cal = Calendar.current
+        if cal.isDate(date, inSameDayAs: depuis) { return "\(nom), \(heureTexte)" }
+        if let demain = cal.date(byAdding: .day, value: 1, to: depuis), cal.isDate(date, inSameDayAs: demain) {
+            return "\(nom), demain \(heureTexte)"
+        }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_BE")
+        f.dateFormat = "EEEE"
+        return "\(nom), \(f.string(from: date)) \(heureTexte)"
+    }
+}
+
 struct Instantane: Codable, Equatable {
     var serie = 0
     var rang = 0
@@ -18,6 +70,8 @@ struct Instantane: Codable, Equatable {
     var dernierJour = ""
     var prochainMoment: String? = nil
     var versets: [VersetJour] = []
+    /// Optionnel : un instantané écrit par une version plus ancienne se relit sans perte.
+    var moments: [MomentCourt]? = nil
     var binomePrenom: String? = nil
     var binomeSerie: Int? = nil
     var binomeRang: Int? = nil

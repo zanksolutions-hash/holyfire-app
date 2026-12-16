@@ -1,57 +1,97 @@
 import SwiftUI
 import FamilyControls
 
-/// Premier lancement en 3 écrans : le lieu secret, son moment, son premier plan. Puis les autorisations.
+/// Premier lancement : l'intro, le questionnaire, le premier plan, les autorisations, puis un essai d'une minute.
 struct BienvenueVue: View {
-    var termine: () -> Void
+    /// Vrai pour lancer l'essai d'une minute.
+    var termine: (Bool) -> Void
     @EnvironmentObject var verrou: Verrou
     @EnvironmentObject var etat: Etat
-    @State private var page = 0
-    @State private var heure = Calendar.current.date(bySettingHour: 6, minute: 30, second: 0, of: Date()) ?? Date()
-    @State private var duree = 10
+    @State private var page: Page = .intro
     @State private var planId = PlanLecture.parDefaut
     @State private var enCours = false
     @State private var choixApplis = false
+    @State private var choixExceptions = false
+
+    enum Page { case intro, questions, plan, essai }
 
     private let plansProposes = ["psaumes-soif", "marc", "confiance"]
 
     var body: some View {
-        VStack(spacing: 18) {
-            HStack(spacing: 6) {
-                ForEach(0..<3, id: \.self) { i in
-                    Capsule().fill(i <= page ? Style.ambre : Color.white.opacity(0.15))
-                        .frame(width: i == page ? 24 : 8, height: 8)
+        Group {
+            if page == .questions {
+                QuestionnaireVue(retour: { aller(.intro) }) { r, lignes in
+                    etat.appliquer(lignes, jours: r.jours)
+                    verrou.toutes = r.tout
+                    aller(.plan)
                 }
+            } else {
+                etape
             }
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: page)
-            .padding(.top, 8)
+        }
+        .preferredColorScheme(.dark)
+        // Sans applis choisies, le verrou du réveil ne mettrait rien en pause.
+        .familyActivityPicker(isPresented: $choixApplis, selection: $verrou.selection)
+        .background(Color.clear.familyActivityPicker(isPresented: $choixExceptions, selection: $verrou.exceptions))
+        .onChange(of: choixApplis) { ouvert in if !ouvert { aller(.essai) } }
+        .onChange(of: choixExceptions) { ouvert in if !ouvert { aller(.essai) } }
+    }
 
+    private var etape: some View {
+        VStack(spacing: 18) {
             ZStack {
                 switch page {
-                case 0: intro.transition(transition)
-                case 1: moment.transition(transition)
-                default: plans.transition(transition)
+                case .plan: plans.transition(transition)
+                case .essai: essai.transition(transition)
+                default: intro.transition(transition)
                 }
             }
             .frame(maxHeight: .infinity)
 
-            BoutonFeu(titre: page == 0 ? "Commencer" : (page == 1 ? "Continuer" : (enCours ? "Un instant…" : "Allumer ma flamme")),
-                      actif: !enCours) { suivant() }
-            Button(page == 0 ? " " : "Retour") {
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { page = max(0, page - 1) }
+            BoutonFeu(titre: libelle, actif: !enCours) { suivant() }
+            if page == .plan {
+                secondaire("Retour") { aller(.questions) }.disabled(enCours)
+            } else if page == .essai && essaiPossible {
+                secondaire("Plus tard") { termine(false) }
             }
-            .font(Style.texte(14, .bold)).foregroundStyle(Color.white.opacity(0.6))
-            .frame(minHeight: 30)
-            .disabled(page == 0)
         }
         .foregroundStyle(.white)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Style.nuit.ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        // Sans applis choisies, le verrou du réveil ne mettrait rien en pause.
-        .familyActivityPicker(isPresented: $choixApplis, selection: $verrou.selection)
-        .onChange(of: choixApplis) { ouvert in if !ouvert { termine() } }
+    }
+
+    private var essaiPossible: Bool { verrou.autorise && verrou.pret }
+
+    private var libelle: String {
+        switch page {
+        case .plan: return enCours ? "Un instant…" : "Allumer ma flamme"
+        case .essai: return essaiPossible ? "Faire l'essai d'une minute" : "Commencer"
+        default: return "Commencer"
+        }
+    }
+
+    private func aller(_ p: Page) {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { page = p }
+    }
+
+    private func secondaire(_ titre: String, action: @escaping () -> Void) -> some View {
+        Button(titre, action: action)
+            .font(Style.texte(14, .bold)).foregroundStyle(Color.white.opacity(0.6))
+            .frame(minHeight: 44)
+    }
+
+    private var essai: some View {
+        VStack(spacing: 16) {
+            Spacer(minLength: 0)
+            FlammeVue(largeur: 130, rang: etat.niveau.rang, interactive: true, joyeuse: true)
+            Text("Ton programme est prêt").font(Style.titre(30)).multilineTextAlignment(.center)
+            Text(essaiPossible
+                 ? "Envie de voir comment ça marche ? L'essai met tes applis en pause. Prie une minute et tout se rouvre. Tu peux l'arrêter à tout moment."
+                 : "Temps d'écran n'est pas réglé : tes applis ne se mettront pas en pause. Tu peux le faire plus tard dans l'onglet Moments.")
+                .font(Style.texte(16, .medium)).foregroundStyle(Color.white.opacity(0.72)).multilineTextAlignment(.center)
+            Spacer(minLength: 0)
+        }
     }
 
     private var transition: AnyTransition {
@@ -76,38 +116,6 @@ struct BienvenueVue: View {
             Text("Matthieu 6:6 · Segond 1910").font(Style.texte(13, .bold)).foregroundStyle(Style.ambre)
             Text("Aux moments que tu choisis, tes applis se mettent en pause jusqu'à la fin de ton temps avec Dieu.")
                 .font(Style.texte(15, .medium)).foregroundStyle(Color.white.opacity(0.72)).multilineTextAlignment(.center)
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var moment: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Ton moment avec Dieu").font(Style.titre(30))
-            Text("Choisis l'heure où tu veux le retrouver chaque jour. Tu pourras en ajouter d'autres ensuite.")
-                .font(Style.texte(15, .medium)).foregroundStyle(Color.white.opacity(0.72))
-            DatePicker("Heure", selection: $heure, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
-                .environment(\.locale, Locale(identifier: "fr_BE"))
-            Text("Combien de temps ?").font(Style.titre(18))
-            HStack(spacing: 10) {
-                ForEach([5, 10, 15], id: \.self) { m in
-                    Button {
-                        Haptique.leger()
-                        duree = m
-                    } label: {
-                        VStack(spacing: 2) {
-                            Text("\(m) min").font(Style.texte(17, .heavy))
-                            Text(detail(m)).font(Style.texte(11, .bold)).opacity(0.7)
-                        }
-                        .foregroundStyle(duree == m ? Color(hex: 0x1C1208) : .white)
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(duree == m ? AnyShapeStyle(Style.feuOblique) : AnyShapeStyle(Color.white.opacity(0.08))))
-                    }
-                }
-            }
             Spacer(minLength: 0)
         }
     }
@@ -146,46 +154,29 @@ struct BienvenueVue: View {
         }
     }
 
-    private func detail(_ m: Int) -> String {
-        let r = repartition(m)
-        return r.lecture > 0 ? "\(r.priere) prière · \(r.lecture) lecture" : "prière"
-    }
-
-    private func repartition(_ m: Int) -> (priere: Int, lecture: Int) {
-        switch m {
-        case 5: return (3, 2)
-        case 15: return (10, 5)
-        default: return (5, 5)
-        }
-    }
-
     private func suivant() {
         Haptique.leger()
-        if page < 2 {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { page += 1 }
-            return
-        }
-        guard !enCours else { return }
-        enCours = true
-        let c = Calendar.current.dateComponents([.hour, .minute], from: heure)
-        let h = c.hour ?? 6
-        let r = repartition(duree)
-        if let i = etat.moments.firstIndex(where: { $0.id == "matin" }) {
-            var m = etat.moments[i]
-            m.heure = h
-            m.minute = c.minute ?? 30
-            m.nom = h < 12 ? "Matin" : (h < 18 ? "Après-midi" : "Soir")
-            m.priereMin = r.priere
-            m.lectureMin = r.lecture
-            m.actif = true
-            etat.moments[i] = m
-        }
-        etat.choisirPlan(PlanLecture.avecId(planId))
-        Task {
-            await verrou.demander()
-            await Rappels.demander()
-            Haptique.fete()
-            if verrou.autorise && !verrou.pret { choixApplis = true } else { termine() }
+        switch page {
+        case .intro: aller(.questions)
+        case .questions: break
+        case .essai: termine(essaiPossible)
+        case .plan:
+            guard !enCours else { return }
+            enCours = true
+            etat.choisirPlan(PlanLecture.avecId(planId))
+            Task {
+                await verrou.demander()
+                await Rappels.demander()
+                Haptique.fete()
+                enCours = false
+                if verrou.autorise && verrou.toutes {
+                    choixExceptions = true
+                } else if verrou.autorise && !verrou.pret {
+                    choixApplis = true
+                } else {
+                    aller(.essai)
+                }
+            }
         }
     }
 }

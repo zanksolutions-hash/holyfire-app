@@ -10,6 +10,7 @@ struct MomentsVue: View {
     @State private var edition: Moment?
     @State private var choixApplis = false
     @State private var choixExceptions = false
+    @State private var questionnaire = false
     @AppStorage(StyleFlamme.cle) private var styleFlamme = StyleFlamme.meche.rawValue
 
     var body: some View {
@@ -30,6 +31,22 @@ struct MomentsVue: View {
                 }
                 Text("À l'heure prévue, tes applis se mettent en pause. Elles se libèrent quand tu as fait la prière et la lecture prévues, dans l'onglet Prière et dans la Bible.")
                     .font(Style.texte(14, .medium)).foregroundStyle(Style.gris)
+
+                Button { questionnaire = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .bold)).foregroundStyle(Style.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Régler avec le questionnaire").font(Style.texte(16, .heavy)).foregroundStyle(Style.encre)
+                            Text("4 questions pour fixer les moments et les durées").font(Style.texte(13, .semibold)).foregroundStyle(Style.gris)
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Style.gris)
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white))
+                }
+                .buttonStyle(.plain)
 
                 flammeCarte
 
@@ -55,6 +72,18 @@ struct MomentsVue: View {
             } supprimer: { id in
                 etat.moments.removeAll { $0.id == id }
             }
+        }
+        .fullScreenCover(isPresented: $questionnaire, onDismiss: {
+            // Sans appli choisie, le programme ne mettrait rien en pause.
+            if verrou.autorise && !verrou.pret { choixApplis = true }
+        }) {
+            QuestionnaireVue(retour: { questionnaire = false }) { r, lignes in
+                etat.appliquer(lignes, jours: r.jours)
+                verrou.toutes = r.tout
+                Haptique.succes()
+                questionnaire = false
+            }
+            .environmentObject(etat)
         }
         .familyActivityPicker(isPresented: $choixApplis, selection: $verrou.selection)
         .background(Color.clear.familyActivityPicker(isPresented: $choixExceptions, selection: $verrou.exceptions))
@@ -213,8 +242,8 @@ struct MomentsVue: View {
                 if let e = verrou.erreur {
                     Text(e).font(Style.texte(12, .bold)).foregroundStyle(Style.rouge)
                 }
-                if let m = etat.moments.first(where: { $0.actif && $0.dureeTotale > 0 }) {
-                    Button("Essayer un moment maintenant") { etat.essayerMaintenant(m) }
+                if !etat.verrouActif {
+                    Button("Faire l'essai d'une minute") { etat.essayerMaintenant(.essai) }
                         .font(Style.texte(14, .heavy)).foregroundStyle(Style.rouge)
                         .frame(minHeight: 44)
                 }

@@ -17,7 +17,21 @@ struct Sujet: Codable, Identifiable, Equatable {
     var exauce: Date? = nil
 }
 
+/// Un jour du bilan de la semaine.
+struct JourBilan: Identifiable {
+    let id: String
+    let lettre: String
+    let nom: String
+    let minutes: Int
+}
+
 struct RecapSemaine {
+    var parJour: [JourBilan] = []
+    var minutesAvant = 0
+    var appris = 0
+    /// Le moment le plus souvent tenu, et le seul jour manqué s'il y en a un.
+    var meilleur: String?
+    var difficile: String?
     var minutes = 0
     var jours = 0
     var chapitres = 0
@@ -52,6 +66,8 @@ struct Donnees: Codable {
     var chapitresLus = 0
     var sujets: [Sujet] = []
     var versetsAppris: [String] = []
+    /// Moments terminés, « jour|nom », pour le bilan du dimanche.
+    var momentsFaits: [String] = []
 
     init() {}
 
@@ -82,6 +98,7 @@ struct Donnees: Codable {
         chapitresLus = v(.chapitresLus, 0)
         sujets = v(.sujets, [])
         versetsAppris = v(.versetsAppris, [])
+        momentsFaits = v(.momentsFaits, [])
     }
 }
 
@@ -139,6 +156,7 @@ final class Etat: ObservableObject {
         i.jour = d.jour
         i.dernierJour = d.dernierJour
         i.prochainMoment = prochainMoment.map { "\($0.nom) \($0.heureTexte)" }
+        i.moments = momentsCourts
         if i.ecrire() { WidgetCenter.shared.reloadAllTimelines() }
     }
 
@@ -239,7 +257,7 @@ final class Etat: ObservableObject {
             niveauAtteint = niveau
         }
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
             self?.gain = nil
         }
     }
@@ -297,6 +315,7 @@ final class Etat: ObservableObject {
 
     var momentEnCours: Moment? {
         guard verrouActif, let id = Partage.defaults.string(forKey: Partage.cleMomentEnCours) else { return nil }
+        if id == Moment.idEssai { return .essai }
         return tousLesMoments.first { $0.id == id }
     }
 
@@ -309,6 +328,51 @@ final class Etat: ObservableObject {
         let actifs = moments.filter { $0.actif && $0.jours.contains(jour) }
         return actifs.first { $0.heure * 60 + $0.minute > minutes } ?? moments.first { $0.actif }
     }
+
+    /// Les moments actifs, pour les widgets et la page « Pourquoi ».
+    var momentsCourts: [MomentCourt] {
+        tousLesMoments.filter { $0.actif && $0.dureeTotale > 0 }.map {
+            MomentCourt(nom: $0.nom, heure: $0.heure, minute: $0.minute, jours: $0.jours.sorted(),
+                        priere: $0.priereMin, lecture: $0.lectureMin, reveil: $0.estReveil)
+        }
+    }
+
+    var prochainTexte: String? {
+        MomentCourt.prochain(momentsCourts, apres: Date()).map { $0.0.quand($0.1, depuis: Date()) }
+    }
+
+    /// Remplace les moments du questionnaire ; ceux ajoutés à la main ne bougent pas.
+    func appliquer(_ lignes: [LigneProgramme], jours: [Int]) {
+        var liste = moments
+        for i in liste.indices where Moment.idsProgramme.contains(liste[i].id) { liste[i].actif = false }
+        var r = reveil
+        r.actif = false
+        for l in lignes {
+            // Le voile du réveil se pose 2 h avant le lever ; un coucher après minuit tombe le lendemain.
+            let pose = l.id == "reveil" ? l.heure - 120 : l.heure
+            let lendemain = pose >= 1440
+            let minutes = (pose + 1440) % 1440
+            let m = Moment(id: l.id == "reveil" ? Moment.idReveil : l.id,
+                           nom: CreneauJour.tous.first { $0.id == l.id }?.nom ?? "Moment",
+                           heure: minutes / 60, minute: minutes % 60,
+                           jours: lendemain ? jours.map { $0 % 7 + 1 } : jours,
+                           priereMin: l.priere, lectureMin: l.lecture, actif: true)
+            if l.id == "reveil" {
+                r = m
+            } else if let i = liste.firstIndex(where: { $0.id == m.id }) {
+                liste[i] = m
+            } else {
+                liste.append(m)
+            }
+        }
+        liste.sort { $0.heure * 60 + $0.minute < $1.heure * 60 + $1.minute }
+        reveil = r
+        moments = liste
+        publierInstantane()
+    }
+
+    /// Le widget du moment suit les minutes faites.
+    private func rafraichirWidget() { WidgetCenter.shared.reloadTimelines(ofKind: "moment") }
 
     var secondesPriere: Int { Partage.defaults.integer(forKey: Partage.cleSecondesPriere) }
     var secondesLecture: Int { Partage.defaults.integer(forKey: Partage.cleSecondesLecture) }
@@ -326,14 +390,18 @@ final class Etat: ObservableObject {
 
     func ajouterPriere(_ s: Int) {
         guard verrouActif else { return }
+        let avant = secondesPriere / 60
         Partage.defaults.set(secondesPriere + s, forKey: Partage.cleSecondesPriere)
+        if secondesPriere / 60 != avant { rafraichirWidget() }
         objectWillChange.send()
         verifierMoment()
     }
 
     func ajouterLecture(_ s: Int) {
         guard verrouActif else { return }
+        let avant = secondesLecture / 60
         Partage.defaults.set(secondesLecture + s, forKey: Partage.cleSecondesLecture)
+        if secondesLecture / 60 != avant { rafraichirWidget() }
         objectWillChange.send()
         verifierMoment()
     }
@@ -343,21 +411,37 @@ final class Etat: ObservableObject {
     }
 
     func finirMoment() {
+        let m = momentEnCours
         Bouclier.lever()
         Partage.defaults.set(false, forKey: Partage.cleVerrouActif)
-        Partage.defaults.set(Date(), forKey: Partage.cleDernierMomentFini)
+        // Un essai ne dispense pas du prochain vrai moment.
+        if let m, !m.estEssai {
+            Partage.defaults.set(Date(), forKey: Partage.cleDernierMomentFini)
+            d.momentsFaits = Array((d.momentsFaits + ["\(Jour.aujourdhui)|\(m.nom)"]).suffix(200))
+        }
         Partage.defaults.removeObject(forKey: Partage.cleJokerJusqua)
         DeviceActivityCenter().stopMonitoring([DeviceActivityName(rawValue: Partage.activiteJoker)])
         verrouActif = false
         jokerJusqua = nil
-        gagner(10)
+        rafraichirWidget()
+        if m?.estEssai != true { gagner(10) }
         libere = true
+    }
+
+    /// Arrête l'essai d'une minute : tout se rouvre, sans XP.
+    func arreterEssai() {
+        guard momentEnCours?.estEssai == true else { return }
+        Bouclier.lever()
+        Partage.defaults.set(false, forKey: Partage.cleVerrouActif)
+        rafraichirWidget()
+        rafraichir()
     }
 
     /// Ouvre un moment tout de suite (essai depuis l'écran Moments).
     func essayerMaintenant(_ m: Moment) {
         Partage.ouvrirMoment(m.id)
         Bouclier.poser()
+        rafraichirWidget()
         rafraichir()
     }
 
@@ -414,9 +498,38 @@ final class Etat: ObservableObject {
         }
         r.minutes = Int((Double(r.minutes) / 60).rounded())
         r.serie = d.serie
+        let secondesAvant = (7..<14).reduce(0) { $0 + (d.stats[CleJour.decale(Date(), jours: -$1)]?.secondes ?? 0) }
+        r.minutesAvant = Int((Double(secondesAvant) / 60).rounded())
+        r.appris = d.versetsAppris.filter { v in cles.contains { v.hasPrefix($0) } }.count
+        let nomJour = DateFormatter()
+        nomJour.locale = Locale(identifier: "fr_BE")
+        nomJour.dateFormat = "EEEE"
+        r.parJour = (0..<7).reversed().map { (recul: Int) -> JourBilan in
+            let date = Calendar.current.date(byAdding: .day, value: -recul, to: Date()) ?? Date()
+            let nom = nomJour.string(from: date)
+            let s = d.stats[CleJour.de(date)]?.secondes ?? 0
+            return JourBilan(id: CleJour.de(date), lettre: String(nom.prefix(1)).uppercased(), nom: nom,
+                             minutes: Int((Double(s) / 60).rounded()))
+        }
+        // Aujourd'hui n'est pas fini : il ne compte pas comme un jour manqué.
+        let manques = r.parJour.dropLast().filter { !d.joursFaits.contains($0.id) }
+        if manques.count == 1, r.jours >= 3 { r.difficile = manques.first?.nom }
+        var tenus: [String: Int] = [:]
+        for f in d.momentsFaits {
+            let p = f.split(separator: "|", maxSplits: 1).map(String.init)
+            if p.count == 2, cles.contains(p[0]) { tenus[p[1], default: 0] += 1 }
+        }
+        if let m = tenus.max(by: { $0.value < $1.value }), m.value >= 2 { r.meilleur = m.key }
         let debut = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         r.exauces = d.sujets.filter { ($0.exauce ?? .distantPast) > debut }.count
         return r
+    }
+
+    /// Minutes et jours de la semaine qui finit au dimanche donné, pour la notification du bilan.
+    func bilan(avant dimanche: Date) -> (minutes: Int, jours: Int) {
+        let cles = (0..<7).map { CleJour.decale(dimanche, jours: -$0) }
+        let s = cles.reduce(0) { $0 + (d.stats[$1]?.secondes ?? 0) }
+        return (Int((Double(s) / 60).rounded()), cles.filter { d.joursFaits.contains($0) }.count)
     }
 
     // MARK: Journal des sujets

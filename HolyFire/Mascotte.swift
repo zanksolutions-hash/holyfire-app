@@ -16,7 +16,7 @@ enum StyleFlamme: String, CaseIterable, Identifiable {
 
     var description: String {
         switch self {
-        case .meche: return "Douce et paisible, elle ouvre les yeux au dernier niveau."
+        case .meche: return "Douce et paisible, elle ouvre les yeux un peu plus à chaque niveau."
         case .tison: return "Vive et rieuse, elle se hérisse en grandissant."
         case .classique: return "La flamme d'origine, sans visage."
         }
@@ -101,6 +101,7 @@ struct MascotteVue: View {
     var style: StyleFlamme
     var rang: Int
     var interactive = false
+    var joyeuse = false
     @State private var joieJusqua = Date.distantPast
     @State private var bond = false
 
@@ -110,7 +111,7 @@ struct MascotteVue: View {
     var body: some View {
         TimelineView(.animation) { ctx in
             Canvas { g, taille in
-                dessiner(&g, taille, t: ctx.date.timeIntervalSinceReferenceDate, joie: ctx.date < joieJusqua)
+                dessiner(&g, taille, t: ctx.date.timeIntervalSinceReferenceDate, joie: joyeuse || ctx.date < joieJusqua)
             }
         }
         .scaleEffect(bond ? 1.12 : 1, anchor: .bottom)
@@ -182,7 +183,10 @@ struct MascotteVue: View {
         let ex = R * 0.3, ey = R * 0.32, my = ey + 11
         let encre = Self.encre
         let trait = StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round)
-        let dort = r == 0 || (style == .meche && r < 4)
+        let dort = r == 0
+        // Mèche s'éveille peu à peu : paupières lourdes au début, grands yeux au dernier niveau.
+        let ouvertures: [CGFloat] = [0, 0.4, 0.65, 0.85, 1]
+        let ouverture: CGFloat = style == .meche ? ouvertures[min(max(r, 0), 4)] : 1
         let cligne = t.truncatingRemainder(dividingBy: 4.2) < 0.13
 
         var yeux = Path()
@@ -200,8 +204,16 @@ struct MascotteVue: View {
             g.stroke(yeux, with: .color(encre), style: trait)
         } else {
             for x in [-ex, ex] {
-                g.fill(Path(ellipseIn: CGRect(x: x - 5, y: ey - 6.5, width: 10, height: 13)), with: .color(encre))
-                g.fill(Path(ellipseIn: CGRect(x: x + 1.8 - 1.8, y: ey - 2.2 - 1.8, width: 3.6, height: 3.6)), with: .color(.white))
+                g.fill(Path(ellipseIn: CGRect(x: x - 5, y: ey - 6.5 * ouverture, width: 10, height: 13 * ouverture)), with: .color(encre))
+                g.fill(Path(ellipseIn: CGRect(x: x + 1.8 - 1.8, y: ey - 2.2 * ouverture - 1.8, width: 3.6, height: 3.6)), with: .color(.white))
+            }
+            if ouverture < 0.8 {
+                var paupieres = Path()
+                for x in [-ex, ex] {
+                    paupieres.move(to: CGPoint(x: x - 7, y: ey - 6.5 * ouverture))
+                    paupieres.addLine(to: CGPoint(x: x + 7, y: ey - 6.5 * ouverture))
+                }
+                g.stroke(paupieres, with: .color(encre), style: trait)
             }
             if style == .tison && (r == 2 || r == 3) {
                 var sourcils = Path()

@@ -31,7 +31,9 @@ struct LectureVue: View {
     @State private var coche = false
     private let horloge = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private var requis: Int { max(60, (etat.momentEnCours?.lectureMin ?? 5) * 60) }
+    /// Durée gardée une fois atteinte, même si le moment se ferme.
+    @State private var fige: Int?
+    private var requis: Int { fige ?? max(60, (etat.momentEnCours?.lectureMin ?? 5) * 60) }
     private var plan: PlanLecture { etat.plan }
     private var cle: String { "\(etat.planId)-\(etat.d.jourPlan)-\(etat.version.rawValue)" }
 
@@ -176,8 +178,10 @@ struct LectureVue: View {
         }
         .onReceive(horloge) { _ in
             guard phase == .active, !chargement else { return }
+            let but = requis
             secondes += 1
             nonCompte += 1
+            if secondes >= but { fige = but }
             etat.ajouterLecture(1)
             if nonCompte >= 10 {
                 vider()

@@ -5,6 +5,8 @@ struct AccueilVue: View {
     @EnvironmentObject var etat: Etat
     @State private var feuille: Feuille?
     @State private var urgence = false
+    @State private var pourquoi = false
+    @ObservedObject private var nav = Navigation.shared
 
     enum Feuille: String, Identifiable {
         case journal, verset, recap, binome
@@ -63,6 +65,8 @@ struct AccueilVue: View {
             }
             .environmentObject(etat)
         }
+        .onAppear { ouvrirBilan() }
+        .onChange(of: nav.bilan) { _ in ouvrirBilan() }
     }
 
     private var sousTitreSujets: String {
@@ -87,6 +91,12 @@ struct AccueilVue: View {
             .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(fond))
         }
         .multilineTextAlignment(.leading)
+    }
+
+    private func ouvrirBilan() {
+        guard nav.bilan else { return }
+        nav.bilan = false
+        feuille = .recap
     }
 
     /// Le récap de la semaine, mis en avant le dimanche.
@@ -121,6 +131,7 @@ struct AccueilVue: View {
     /// Pendant un moment : où en est le temps avec Dieu, et par quoi commencer.
     private var momentEnCours: some View {
         let m = etat.momentEnCours
+        let deuxParts = (m?.priereMin ?? 0) > 0 && (m?.lectureMin ?? 0) > 0
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 ZStack {
@@ -133,29 +144,40 @@ struct AccueilVue: View {
                 }
                 .frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(m.map { "Moment du \($0.nom.lowercased())" } ?? "Moment avec Dieu")
+                    Text(m?.titre ?? "Moment avec Dieu")
                         .font(Style.texte(13, .bold)).foregroundStyle(Color.white.opacity(0.65))
                     Text("Tes applis dorment encore").font(Style.titre(20))
-                    Text("Encore \(minutesRestantes) avec Dieu.")
+                    Text(deuxParts ? "Encore \(minutesRestantes). Il faut la prière et la lecture."
+                                   : "Encore \(minutesRestantes) avec Dieu.")
                         .font(Style.texte(14, .medium)).foregroundStyle(Color.white.opacity(0.75))
                 }
             }
             HStack(spacing: 10) {
                 if let m, m.priereMin > 0 {
-                    actionMoment("Prier", "heart.fill", m.priereMin * 60 - etat.secondesPriere, feu: true) { onglet = .priere }
+                    actionMoment("Prier", "heart.fill", m.priereMin * 60 - etat.secondesPriere, sur: m.priereMin * 60, feu: true) { onglet = .priere }
                 }
                 if let m, m.lectureMin > 0 {
-                    actionMoment("Lire", "book.fill", m.lectureMin * 60 - etat.secondesLecture, feu: m.priereMin == 0) { onglet = .bible }
+                    actionMoment("Lire", "book.fill", m.lectureMin * 60 - etat.secondesLecture, sur: m.lectureMin * 60, feu: m.priereMin == 0) { onglet = .bible }
                 }
             }
-            Button("Besoin du téléphone ?") { urgence = true }
-                .font(Style.texte(13, .heavy)).foregroundStyle(Style.ambre)
-                .frame(minHeight: 36)
+            Button("Pourquoi mes applis sont bloquées ?") { pourquoi = true }
+                .font(Style.texte(13, .heavy)).foregroundStyle(Color.white.opacity(0.8))
+                .frame(minHeight: 40)
+            if m?.estEssai == true {
+                Button("Arrêter l'essai") { etat.arreterEssai() }
+                    .font(Style.texte(13, .heavy)).foregroundStyle(Style.ambre)
+                    .frame(minHeight: 40)
+            } else {
+                Button("Besoin du téléphone ?") { urgence = true }
+                    .font(Style.texte(13, .heavy)).foregroundStyle(Style.ambre)
+                    .frame(minHeight: 40)
+            }
         }
         .foregroundStyle(.white)
         .padding(18)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Style.nuit))
         .sheet(isPresented: $urgence) { UrgenceVue() }
+        .background(Color.clear.sheet(isPresented: $pourquoi) { PourquoiVue() })
     }
 
     private var minutesRestantes: String {
@@ -163,19 +185,27 @@ struct AccueilVue: View {
         return m <= 1 ? "1 minute" : "\(m) minutes"
     }
 
-    private func actionMoment(_ titre: String, _ icone: String, _ reste: Int, feu: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func actionMoment(_ titre: String, _ icone: String, _ reste: Int, sur: Int, feu: Bool, action: @escaping () -> Void) -> some View {
+        let part = CGFloat(min(1, max(0, 1 - Double(reste) / Double(max(sur, 1)))))
+        return Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: icone).font(.system(size: 15, weight: .bold))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(titre).font(Style.texte(15, .heavy))
                     Text(reste <= 0 ? "fait" : "\(Int((Double(reste) / 60).rounded(.up))) min")
                         .font(Style.texte(12, .bold)).opacity(0.75)
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().opacity(0.2)
+                            Capsule().frame(width: g.size.width * part)
+                        }
+                    }
+                    .frame(height: 5)
+                    .padding(.top, 3)
                 }
-                Spacer(minLength: 0)
             }
             .foregroundStyle(feu ? Color(hex: 0x1C1208) : Color.white)
-            .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 54)
+            .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 54)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(feu ? AnyShapeStyle(Style.feuOblique) : AnyShapeStyle(Color.white.opacity(0.1))))
         }
